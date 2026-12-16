@@ -102,4 +102,64 @@ public class CoreLogicTests
         est.AddFrame(TimeSpan.FromMilliseconds(533.2));
         Assert.InRange(est.IntervalMs, 16.0, 17.2);
     }
+
+    [Fact]
+    public void GameProfile_NormalizesProcessName_And_MatchesCaseInsensitively()
+    {
+        var profiles = new[]
+        {
+            new GameProfile { Name = "Elden Ring", ProcessName = "  EldenRing.EXE ", AutoScale = true }.Normalize(),
+            new GameProfile { Name = "Manual Game", ProcessName = "manualgame.exe", AutoScale = false }.Normalize(),
+        };
+
+        Assert.Equal("EldenRing", profiles[0].ProcessName);
+
+        var matched = ProfileMatcher.FindAutoScaleProfile(profiles, "eldenring");
+        Assert.NotNull(matched);
+        Assert.Equal("Elden Ring", matched!.Name);
+
+        Assert.Null(ProfileMatcher.FindAutoScaleProfile(profiles, "manualgame"));
+        Assert.Null(ProfileMatcher.FindAutoScaleProfile(profiles, "notepad"));
+    }
+
+    [Fact]
+    public void SettingsStore_PersistsGameProfilesAndTrayOptions()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "FutureFrameProfiles_" + Guid.NewGuid().ToString("N"));
+        string path = Path.Combine(dir, "settings.json");
+        try
+        {
+            var store = new SettingsStore(path);
+            var settings = new AppSettings
+            {
+                MinimizeToTrayOnClose = true,
+                StartMinimized = true,
+                AutoScaleEnabled = true,
+                Profiles =
+                [
+                    new GameProfile
+                    {
+                        Name = "Hollow Knight",
+                        ProcessName = "hollow_knight.exe",
+                        AutoScale = true,
+                        Render = new RenderSettings { ScalingType = ScalingType.Integer, FrameGen = FrameGenMode.X3 },
+                    }
+                ],
+            };
+
+            store.Save(settings);
+            var loaded = store.Load();
+
+            Assert.True(loaded.MinimizeToTrayOnClose);
+            Assert.True(loaded.StartMinimized);
+            Assert.Single(loaded.Profiles);
+            Assert.Equal("hollow_knight", loaded.Profiles[0].ProcessName);
+            Assert.Equal(ScalingType.Integer, loaded.Profiles[0].Render.ScalingType);
+            Assert.Equal(FrameGenMode.X3, loaded.Profiles[0].Render.FrameGen);
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        }
+    }
 }

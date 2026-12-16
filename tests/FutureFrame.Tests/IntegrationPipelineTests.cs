@@ -117,6 +117,51 @@ public class IntegrationPipelineTests
         }
     }
 
+    [Fact]
+    public void MainViewModel_CreatesPersistsAndDeletesPerGameProfiles()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "FutureFrameVmProfiles_" + Guid.NewGuid().ToString("N"));
+        string path = Path.Combine(dir, "settings.json");
+        try
+        {
+            var store = new SettingsStore(path);
+            using (var vm = new MainViewModel(store, Dispatcher.CurrentDispatcher))
+            {
+                Assert.Single(vm.Profiles); // Default profile only
+                Assert.False(vm.IsCustomProfileSelected);
+
+                vm.NewProfileProcess = "EldenRing.exe";
+                vm.NewProfileName = "Elden Ring";
+                vm.CreateProfile();
+
+                Assert.Equal(2, vm.Profiles.Count);
+                Assert.True(vm.IsCustomProfileSelected);
+                Assert.Equal("EldenRing", vm.SelectedProfile.ProcessName);
+
+                vm.ScalingType = ScalingType.Nis;
+                vm.FrameGen = FrameGenMode.X3;
+                vm.MinimizeToTrayOnClose = true;
+            }
+
+            using (var reloaded = new MainViewModel(store, Dispatcher.CurrentDispatcher))
+            {
+                Assert.Equal(2, reloaded.Profiles.Count);
+                reloaded.SelectedProfile = reloaded.Profiles[1];
+                Assert.Equal(ScalingType.Nis, reloaded.ScalingType);
+                Assert.Equal(FrameGenMode.X3, reloaded.FrameGen);
+                Assert.True(reloaded.SelectedProfileAutoScale);
+
+                reloaded.DeleteSelectedProfile();
+                Assert.Single(reloaded.Profiles);
+                Assert.False(reloaded.IsCustomProfileSelected);
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        }
+    }
+
     private static unsafe RenderTexture CreateMovingSquare(GpuContext gpu, int w, int h, int squareX)
     {
         byte[] data = new byte[w * h * 4];

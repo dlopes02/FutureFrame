@@ -3,29 +3,102 @@ using System.Text.Json.Serialization;
 
 namespace FutureFrame.Core;
 
-/// <summary>Persisted user preferences (everything shown in the main window).</summary>
+/// <summary>Per-game configuration matched by executable process name (without .exe).</summary>
+public sealed class GameProfile
+{
+    public const string DefaultId = "default";
+
+    public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
+    public string Name { get; set; } = string.Empty;
+    /// <summary>Process name without extension, e.g. "eldenring" or "cs2". Empty for the Default profile.</summary>
+    public string ProcessName { get; set; } = string.Empty;
+    public bool AutoScale { get; set; } = true;
+    public RenderSettings Render { get; set; } = new();
+
+    [JsonIgnore]
+    public bool IsDefault => string.Equals(Id, DefaultId, StringComparison.OrdinalIgnoreCase);
+
+    [JsonIgnore]
+    public string DisplayLabel => IsDefault
+        ? "Padrão (Global)"
+        : (AutoScale ? $"{Name} ({ProcessName}) • Auto" : $"{Name} ({ProcessName})");
+
+    public static string NormalizeProcessName(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
+        string trimmed = raw.Trim();
+        if (trimmed.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            trimmed = trimmed[..^4];
+        return Path.GetFileName(trimmed).Trim();
+    }
+
+    public GameProfile Normalize()
+    {
+        if (string.IsNullOrWhiteSpace(Id)) Id = Guid.NewGuid().ToString("N")[..8];
+        ProcessName = NormalizeProcessName(ProcessName);
+        if (string.IsNullOrWhiteSpace(Name))
+            Name = IsDefault ? "Padrão (Global)" : (string.IsNullOrEmpty(ProcessName) ? "Perfil" : ProcessName);
+        Render = AppSettings.NormalizeRender(Render);
+        return this;
+    }
+
+    public override string ToString() => DisplayLabel;
+}
+
+/// <summary>Persisted user preferences (default profile, per-game profiles, tray & hotkey).</summary>
 public sealed class AppSettings
 {
     public RenderSettings Render { get; set; } = new();
+    public List<GameProfile> Profiles { get; set; } = [];
     public string Hotkey { get; set; } = Core.Hotkey.Default.ToString();
     /// <summary>Seconds to wait before grabbing the foreground window when no window is selected.</summary>
     public int StartDelaySeconds { get; set; } = 5;
+    /// <summary>When true, clicking the window close button (X) hides FutureFrame to the System Tray.</summary>
+    public bool MinimizeToTrayOnClose { get; set; } = true;
+    public bool StartMinimized { get; set; } = false;
+    public bool AutoScaleEnabled { get; set; } = true;
+
+    internal static RenderSettings NormalizeRender(RenderSettings? render)
+    {
+        render ??= new RenderSettings();
+        return render with
+        {
+            CustomFactor = double.IsFinite(render.CustomFactor)
+                ? Math.Clamp(render.CustomFactor, ScalingMath.MinCustomFactor, ScalingMath.MaxCustomFactor) : 2.0,
+            Sharpness = double.IsFinite(render.Sharpness) ? Math.Clamp(render.Sharpness, 0, 1) : 0.5,
+            ScalingType = Enum.IsDefined(render.ScalingType) ? render.ScalingType : ScalingType.Fsr,
+            ScaleMode = Enum.IsDefined(render.ScaleMode) ? render.ScaleMode : ScaleMode.Fit,
+            FrameGen = Enum.IsDefined(render.FrameGen) ? render.FrameGen : FrameGenMode.Off,
+        };
+    }
 
     public AppSettings Normalize()
     {
-        Render ??= new RenderSettings();
-        Render = Render with
-        {
-            CustomFactor = double.IsFinite(Render.CustomFactor)
-                ? Math.Clamp(Render.CustomFactor, ScalingMath.MinCustomFactor, ScalingMath.MaxCustomFactor) : 2.0,
-            Sharpness = double.IsFinite(Render.Sharpness) ? Math.Clamp(Render.Sharpness, 0, 1) : 0.5,
-            ScalingType = Enum.IsDefined(Render.ScalingType) ? Render.ScalingType : ScalingType.Fsr,
-            ScaleMode = Enum.IsDefined(Render.ScaleMode) ? Render.ScaleMode : ScaleMode.Fit,
-            FrameGen = Enum.IsDefined(Render.FrameGen) ? Render.FrameGen : FrameGenMode.Off,
-        };
+        Render = NormalizeRender(Render);
+        Profiles ??= [];
+        Profiles = Profiles
+            .Where(p => p != null && !p.IsDefault)
+            .Select(p => p.Normalize())
+            .Where(p => !string.IsNullOrWhiteSpace(p.ProcessName))
+            .ToList();
         if (!Core.Hotkey.TryParse(Hotkey, out _)) Hotkey = Core.Hotkey.Default.ToString();
         StartDelaySeconds = Math.Clamp(StartDelaySeconds, 0, 30);
         return this;
+    }
+}
+
+/// <summary>Pure helper for matching a running window's process name against configured auto-scale profiles.</summary>
+public static class ProfileMatcher
+{
+    public static GameProfile? FindAutoScaleProfile(IEnumerable<GameProfile> profiles, string? processName)
+    {
+        string normalized = GameProfile.NormalizeProcessName(processName);
+        if (string.IsNullOrEmpty(normalized)) return null;
+
+        return profiles.FirstOrDefault(p =>
+            !p.IsDefault &&
+            p.AutoScale &&
+            string.Equals(p.ProcessName, normalized, StringComparison.OrdinalIgnoreCase));
     }
 }
 

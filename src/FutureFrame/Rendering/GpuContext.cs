@@ -84,7 +84,7 @@ public sealed class GpuContext : IDisposable
 
         var ctx = Context;
         // Unbind everything first so a texture used as an input in the previous pass can be a target now.
-        ctx.PSSetShaderResources(0, new ID3D11ShaderResourceView[3]);
+        ctx.PSSetShaderResources(0, new ID3D11ShaderResourceView[4]);
         ctx.OMSetRenderTargets(target);
         ctx.RSSetViewport(viewport);
         ctx.IASetInputLayout(null);
@@ -98,7 +98,7 @@ public sealed class GpuContext : IDisposable
             ctx.PSSetShaderResource((uint)i, inputs[i]!);
         ctx.Draw(3, 0);
 
-        ctx.PSSetShaderResources(0, new ID3D11ShaderResourceView[3]);
+        ctx.PSSetShaderResources(0, new ID3D11ShaderResourceView[4]);
         ctx.OMSetRenderTargets((ID3D11RenderTargetView?)null!);
     }
 

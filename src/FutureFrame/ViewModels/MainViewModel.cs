@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
-using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
 using FutureFrame.Capture;
@@ -26,13 +25,18 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private readonly SettingsStore _store;
     private readonly Dispatcher _dispatcher;
     private readonly DispatcherTimer _countdownTimer;
+    private readonly AutoScaleWatcher _autoScaleWatcher;
 
     private AppSettings _appSettings;
+    private GameProfile _defaultProfile;
+    private GameProfile _selectedProfile;
     private ScalingSession? _session;
     private WindowTarget? _selectedWindow;
     private bool _useForegroundCountdown = true;
     private bool _isRecordingHotkey;
     private int _countdownRemaining;
+    private string _newProfileName = string.Empty;
+    private string _newProfileProcess = string.Empty;
     private string _statusTitle = "Pronto";
     private string _statusDetail = "Seleciona uma janela ou usa o atalho global dentro do jogo em modo janela.";
     private string? _errorMessage;
@@ -40,8 +44,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public event Action<Hotkey>? HotkeyChanged;
+    public event Action<bool, string?>? ActiveStateChanged;
 
     public ObservableCollection<WindowTarget> Windows { get; } = [];
+    public ObservableCollection<GameProfile> Profiles { get; } = [];
 
     public IReadOnlyList<OptionItem<ScalingType>> ScalingTypes { get; } =
     [
@@ -65,18 +71,36 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     [
         new(FrameGenMode.Off, "Desativado"),
         new(FrameGenMode.X2, "2× Optical Flow (Experimental)"),
+        new(FrameGenMode.X3, "3× Optical Flow (Experimental)"),
     ];
 
     public RelayCommand RefreshWindowsCommand { get; }
     public RelayCommand ToggleScalingCommand { get; }
     public RelayCommand StartHotkeyRecordCommand { get; }
     public RelayCommand DismissErrorCommand { get; }
+    public RelayCommand CreateProfileCommand { get; }
+    public RelayCommand FillProfileFromWindowCommand { get; }
+    public RelayCommand DeleteProfileCommand { get; }
 
     public MainViewModel(SettingsStore? store = null, Dispatcher? dispatcher = null)
     {
         _store = store ?? new SettingsStore();
         _dispatcher = dispatcher ?? Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher;
         _appSettings = _store.Load();
+
+        _defaultProfile = new GameProfile
+        {
+            Id = GameProfile.DefaultId,
+            Name = "Padrão (Global)",
+            ProcessName = string.Empty,
+            AutoScale = false,
+            Render = _appSettings.Render,
+        };
+
+        Profiles.Add(_defaultProfile);
+        foreach (var p in _appSettings.Profiles)
+            Profiles.Add(p);
+        _selectedProfile = _defaultProfile;
 
         _countdownTimer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Normal, OnCountdownTick, _dispatcher);
         _countdownTimer.Stop();
@@ -85,8 +109,186 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         ToggleScalingCommand = new RelayCommand(ToggleScaling);
         StartHotkeyRecordCommand = new RelayCommand(() => IsRecordingHotkey = !IsRecordingHotkey);
         DismissErrorCommand = new RelayCommand(() => ErrorMessage = null);
+        CreateProfileCommand = new RelayCommand(CreateProfile);
+        FillProfileFromWindowCommand = new RelayCommand(FillProfileFromSelectedWindow);
+        DeleteProfileCommand = new RelayCommand(DeleteSelectedProfile, () => !_selectedProfile.IsDefault);
+
+        _autoScaleWatcher = new AutoScaleWatcher(
+            _dispatcher,
+            canTrigger: () => AutoScaleEnabled && !IsActive && !IsCountingDown,
+            getProfiles: () => _appSettings.Profiles);
+        _autoScaleWatcher.MatchFound += OnAutoScaleMatch;
 
         RefreshWindows();
+    }
+
+    // ---- Profiles & Auto-Scale ----
+
+    public GameProfile SelectedProfile
+    {
+        get => _selectedProfile;
+        set
+        {
+            if (value == null || ReferenceEquals(_selectedProfile, value)) return;
+            _selectedProfile = value;
+            _session?.UpdateSettings(_selectedProfile.Render);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsCustomProfileSelected));
+            OnPropertyChanged(nameof(SelectedProfileAutoScale));
+            DeleteProfileCommand.RaiseCanExecuteChanged();
+            NotifyAllRenderProperties();
+        }
+    }
+
+    public bool IsCustomProfileSelected => !_selectedProfile.IsDefault;
+
+    public bool SelectedProfileAutoScale
+    {
+        get => !_selectedProfile.IsDefault && _selectedProfile.AutoScale;
+        set
+        {
+            if (_selectedProfile.IsDefault || _selectedProfile.AutoScale == value) return;
+            _selectedProfile.AutoScale = value;
+            SaveSettings();
+            OnPropertyChanged();
+            RefreshProfilesComboLabels();
+        }
+    }
+
+    public bool AutoScaleEnabled
+    {
+        get => _appSettings.AutoScaleEnabled;
+        set
+        {
+            if (_appSettings.AutoScaleEnabled == value) return;
+            _appSettings.AutoScaleEnabled = value;
+            SaveSettings();
+            OnPropertyChanged();
+        }
+    }
+
+    public string NewProfileName
+    {
+        get => _newProfileName;
+        set => Set(ref _newProfileName, value);
+    }
+
+    public string NewProfileProcess
+    {
+        get => _newProfileProcess;
+        set => Set(ref _newProfileProcess, value);
+    }
+
+    private void FillProfileFromSelectedWindow()
+    {
+        RefreshWindows();
+        var w = SelectedWindow ?? Windows.FirstOrDefault();
+        if (w == null)
+        {
+            ErrorMessage = "Não há nenhuma janela elegível aberta para preencher o perfil.";
+            return;
+        }
+        NewProfileProcess = GameProfile.NormalizeProcessName(w.ProcessName);
+        NewProfileName = string.IsNullOrWhiteSpace(w.ProcessName) ? w.Title : w.ProcessName;
+    }
+
+    public void CreateProfile()
+    {
+        string proc = GameProfile.NormalizeProcessName(NewProfileProcess);
+        if (string.IsNullOrWhiteSpace(proc))
+        {
+            if (SelectedWindow != null && !string.IsNullOrWhiteSpace(SelectedWindow.ProcessName))
+            {
+                proc = GameProfile.NormalizeProcessName(SelectedWindow.ProcessName);
+            }
+            else
+            {
+                ErrorMessage = "Indica o nome do processo do jogo (ex.: eldenring) ou clica em 'Da janela'.";
+                return;
+            }
+        }
+
+        string name = string.IsNullOrWhiteSpace(NewProfileName) ? proc : NewProfileName.Trim();
+        var existing = _appSettings.Profiles.FirstOrDefault(p =>
+            string.Equals(p.ProcessName, proc, StringComparison.OrdinalIgnoreCase));
+        if (existing != null)
+        {
+            SelectedProfile = existing;
+            ErrorMessage = $"Já existe um perfil para '{proc}'. Selecionado para edição.";
+            return;
+        }
+
+        var profile = new GameProfile
+        {
+            Name = name,
+            ProcessName = proc,
+            AutoScale = true,
+            Render = _selectedProfile.Render with { }, // copy current settings as starting point
+        }.Normalize();
+
+        _appSettings.Profiles.Add(profile);
+        Profiles.Add(profile);
+        SaveSettings();
+
+        NewProfileName = string.Empty;
+        NewProfileProcess = string.Empty;
+        ErrorMessage = null;
+        SelectedProfile = profile;
+    }
+
+    public void DeleteSelectedProfile()
+    {
+        if (_selectedProfile.IsDefault) return;
+        var toRemove = _selectedProfile;
+        SelectedProfile = _defaultProfile;
+        _appSettings.Profiles.Remove(toRemove);
+        Profiles.Remove(toRemove);
+        SaveSettings();
+    }
+
+    private void RefreshProfilesComboLabels()
+    {
+        var current = _selectedProfile;
+        int idx = Profiles.IndexOf(current);
+        if (idx > 0)
+        {
+            Profiles.RemoveAt(idx);
+            Profiles.Insert(idx, current);
+            _selectedProfile = current;
+            OnPropertyChanged(nameof(SelectedProfile));
+        }
+    }
+
+    private void OnAutoScaleMatch(WindowTarget target, GameProfile profile)
+    {
+        SelectedProfile = profile;
+        StartSessionFor(target.Hwnd, $"[Auto: {profile.Name}] {target.DisplayName}", profile.Render);
+    }
+
+    // ---- System Tray options ----
+
+    public bool MinimizeToTrayOnClose
+    {
+        get => _appSettings.MinimizeToTrayOnClose;
+        set
+        {
+            if (_appSettings.MinimizeToTrayOnClose == value) return;
+            _appSettings.MinimizeToTrayOnClose = value;
+            SaveSettings();
+            OnPropertyChanged();
+        }
+    }
+
+    public bool StartMinimized
+    {
+        get => _appSettings.StartMinimized;
+        set
+        {
+            if (_appSettings.StartMinimized == value) return;
+            _appSettings.StartMinimized = value;
+            SaveSettings();
+            OnPropertyChanged();
+        }
     }
 
     // ---- Target selection ----
@@ -130,18 +332,18 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
-    // ---- Scaling settings ----
+    // ---- Scaling settings (bound to SelectedProfile.Render) ----
 
     public ScalingType ScalingType
     {
-        get => _appSettings.Render.ScalingType;
-        set => UpdateRender(_appSettings.Render with { ScalingType = value }, nameof(ScalingType), nameof(IsSharpnessApplicable), nameof(IsCustomScaleMode));
+        get => _selectedProfile.Render.ScalingType;
+        set => UpdateRender(_selectedProfile.Render with { ScalingType = value }, nameof(ScalingType), nameof(IsSharpnessApplicable), nameof(IsCustomScaleMode));
     }
 
     public ScaleMode ScaleMode
     {
-        get => _appSettings.Render.ScaleMode;
-        set => UpdateRender(_appSettings.Render with { ScaleMode = value }, nameof(ScaleMode), nameof(IsCustomScaleMode));
+        get => _selectedProfile.Render.ScaleMode;
+        set => UpdateRender(_selectedProfile.Render with { ScaleMode = value }, nameof(ScaleMode), nameof(IsCustomScaleMode));
     }
 
     public bool IsCustomScaleMode => ScaleMode == ScaleMode.Custom && ScalingType != ScalingType.Off;
@@ -150,14 +352,14 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public double CustomFactor
     {
-        get => _appSettings.Render.CustomFactor;
-        set => UpdateRender(_appSettings.Render with { CustomFactor = Math.Round(Math.Clamp(value, 1.0, 4.0), 2) });
+        get => _selectedProfile.Render.CustomFactor;
+        set => UpdateRender(_selectedProfile.Render with { CustomFactor = Math.Round(Math.Clamp(value, 1.0, 4.0), 2) });
     }
 
     public double Sharpness
     {
-        get => _appSettings.Render.Sharpness;
-        set => UpdateRender(_appSettings.Render with { Sharpness = Math.Round(Math.Clamp(value, 0.0, 1.0), 2) }, nameof(Sharpness), nameof(SharpnessPercent));
+        get => _selectedProfile.Render.Sharpness;
+        set => UpdateRender(_selectedProfile.Render with { Sharpness = Math.Round(Math.Clamp(value, 0.0, 1.0), 2) }, nameof(Sharpness), nameof(SharpnessPercent));
     }
 
     public int SharpnessPercent => (int)Math.Round(Sharpness * 100);
@@ -166,8 +368,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public FrameGenMode FrameGen
     {
-        get => _appSettings.Render.FrameGen;
-        set => UpdateRender(_appSettings.Render with { FrameGen = value }, nameof(FrameGen), nameof(IsFrameGenActive));
+        get => _selectedProfile.Render.FrameGen;
+        set => UpdateRender(_selectedProfile.Render with { FrameGen = value }, nameof(FrameGen), nameof(IsFrameGenActive));
     }
 
     public bool IsFrameGenActive => FrameGen != FrameGenMode.Off;
@@ -176,32 +378,32 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public bool VSync
     {
-        get => _appSettings.Render.VSync;
-        set => UpdateRender(_appSettings.Render with { VSync = value });
+        get => _selectedProfile.Render.VSync;
+        set => UpdateRender(_selectedProfile.Render with { VSync = value });
     }
 
     public bool ShowFps
     {
-        get => _appSettings.Render.ShowFps;
-        set => UpdateRender(_appSettings.Render with { ShowFps = value });
+        get => _selectedProfile.Render.ShowFps;
+        set => UpdateRender(_selectedProfile.Render with { ShowFps = value });
     }
 
     public bool CaptureCursor
     {
-        get => _appSettings.Render.CaptureCursor;
-        set => UpdateRender(_appSettings.Render with { CaptureCursor = value });
+        get => _selectedProfile.Render.CaptureCursor;
+        set => UpdateRender(_selectedProfile.Render with { CaptureCursor = value });
     }
 
     public bool ClipCursor
     {
-        get => _appSettings.Render.ClipCursor;
-        set => UpdateRender(_appSettings.Render with { ClipCursor = value });
+        get => _selectedProfile.Render.ClipCursor;
+        set => UpdateRender(_selectedProfile.Render with { ClipCursor = value });
     }
 
     public bool HideSystemCursor
     {
-        get => _appSettings.Render.HideSystemCursor;
-        set => UpdateRender(_appSettings.Render with { HideSystemCursor = value });
+        get => _selectedProfile.Render.HideSystemCursor;
+        set => UpdateRender(_selectedProfile.Render with { HideSystemCursor = value });
     }
 
     // ---- Hotkey ----
@@ -295,19 +497,23 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         if (IsActive || IsCountingDown)
         {
-            StopScaling();
+            StopScaling(suppressAutoScale: true);
             return;
         }
 
-        // When invoked via global hotkey inside a game, grab the current foreground window immediately!
+        // When invoked via global hotkey inside a game, grab the current foreground window immediately
+        // and apply its matching profile if one exists!
         IntPtr fg = Native.GetForegroundWindow();
         if (WindowEnumerator.TryDescribe(fg, out var target) && target != null)
         {
-            StartSessionFor(target.Hwnd, target.DisplayName);
+            var matched = _appSettings.Profiles.FirstOrDefault(p =>
+                string.Equals(p.ProcessName, GameProfile.NormalizeProcessName(target.ProcessName), StringComparison.OrdinalIgnoreCase));
+            if (matched != null) SelectedProfile = matched;
+            StartSessionFor(target.Hwnd, target.DisplayName, _selectedProfile.Render);
         }
         else if (!UseForegroundCountdown && SelectedWindow != null)
         {
-            StartSessionFor(SelectedWindow.Hwnd, SelectedWindow.DisplayName);
+            StartSessionFor(SelectedWindow.Hwnd, SelectedWindow.DisplayName, _selectedProfile.Render);
         }
         else
         {
@@ -319,7 +525,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         if (IsActive || IsCountingDown)
         {
-            StopScaling();
+            StopScaling(suppressAutoScale: true);
             return;
         }
 
@@ -332,7 +538,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 ErrorMessage = "Seleciona uma janela da lista ou ativa o modo de janela em foco.";
                 return;
             }
-            StartSessionFor(SelectedWindow.Hwnd, SelectedWindow.DisplayName);
+            StartSessionFor(SelectedWindow.Hwnd, SelectedWindow.DisplayName, _selectedProfile.Render);
             return;
         }
 
@@ -369,7 +575,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         IntPtr fg = Native.GetForegroundWindow();
         if (WindowEnumerator.TryDescribe(fg, out var target) && target != null)
         {
-            StartSessionFor(target.Hwnd, target.DisplayName);
+            StartSessionFor(target.Hwnd, target.DisplayName, _selectedProfile.Render);
         }
         else
         {
@@ -380,12 +586,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
-    private void StartSessionFor(IntPtr hwnd, string label)
+    private void StartSessionFor(IntPtr hwnd, string label, RenderSettings render)
     {
-        StopScaling();
+        StopScaling(suppressAutoScale: false);
         ErrorMessage = null;
 
-        _session = new ScalingSession(hwnd, _appSettings.Render);
+        _session = new ScalingSession(hwnd, render);
         _session.StatsUpdated += OnStatsUpdated;
         _session.SessionEnded += OnSessionEnded;
 
@@ -393,9 +599,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         StatusDetail = label;
         TelemetryText = "A inicializar captura Direct3D 11...";
         NotifyStateChanged();
+        ActiveStateChanged?.Invoke(true, label);
     }
 
-    public void StopScaling()
+    public void StopScaling(bool suppressAutoScale = false)
     {
         if (_countdownTimer.IsEnabled)
             _countdownTimer.Stop();
@@ -403,6 +610,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         var existing = Interlocked.Exchange(ref _session, null);
         if (existing != null)
         {
+            if (suppressAutoScale)
+                _autoScaleWatcher.SuppressUntilFocusLeaves(existing.TargetHwnd);
             existing.StatsUpdated -= OnStatsUpdated;
             existing.SessionEnded -= OnSessionEnded;
             existing.Dispose();
@@ -412,6 +621,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         StatusDetail = "Seleciona uma janela ou usa o atalho global dentro do jogo em modo janela.";
         TelemetryText = "Sem sessão ativa";
         NotifyStateChanged();
+        ActiveStateChanged?.Invoke(false, null);
     }
 
     private void OnStatsUpdated(SessionStats stats)
@@ -419,8 +629,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _dispatcher.BeginInvoke(() =>
         {
             if (!IsActive) return;
-            TelemetryText = stats.FrameGen == FrameGenMode.X2
-                ? $"{stats.CaptureFps:0} → {stats.OutputFps:0} FPS  •  {stats.SourceWidth}×{stats.SourceHeight} → {stats.OutputWidth}×{stats.OutputHeight} ({stats.ScaleFactor:0.00}×)  •  FG 2×"
+            TelemetryText = stats.FrameGen != FrameGenMode.Off
+                ? $"{stats.CaptureFps:0} → {stats.OutputFps:0} FPS  •  {stats.SourceWidth}×{stats.SourceHeight} → {stats.OutputWidth}×{stats.OutputHeight} ({stats.ScaleFactor:0.00}×)  •  FG {(stats.FrameGen == FrameGenMode.X3 ? "3×" : "2×")}"
                 : $"{stats.OutputFps:0} FPS  •  {stats.SourceWidth}×{stats.SourceHeight} → {stats.OutputWidth}×{stats.OutputHeight} ({stats.ScaleFactor:0.00}×)";
         });
     }
@@ -439,16 +649,38 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             StatusDetail = "Sessão terminada.";
             TelemetryText = "Sem sessão ativa";
             NotifyStateChanged();
+            ActiveStateChanged?.Invoke(false, null);
         });
     }
 
     private void UpdateRender(RenderSettings updated, [CallerMemberName] string? prop = null, params string[] extraProps)
     {
-        _appSettings.Render = updated;
+        _selectedProfile.Render = updated;
+        if (_selectedProfile.IsDefault)
+            _appSettings.Render = updated;
+
         _session?.UpdateSettings(updated);
         SaveSettings();
         if (prop != null) OnPropertyChanged(prop);
         foreach (var p in extraProps) OnPropertyChanged(p);
+    }
+
+    private void NotifyAllRenderProperties()
+    {
+        OnPropertyChanged(nameof(ScalingType));
+        OnPropertyChanged(nameof(ScaleMode));
+        OnPropertyChanged(nameof(IsCustomScaleMode));
+        OnPropertyChanged(nameof(IsSharpnessApplicable));
+        OnPropertyChanged(nameof(CustomFactor));
+        OnPropertyChanged(nameof(Sharpness));
+        OnPropertyChanged(nameof(SharpnessPercent));
+        OnPropertyChanged(nameof(FrameGen));
+        OnPropertyChanged(nameof(IsFrameGenActive));
+        OnPropertyChanged(nameof(VSync));
+        OnPropertyChanged(nameof(ShowFps));
+        OnPropertyChanged(nameof(CaptureCursor));
+        OnPropertyChanged(nameof(ClipCursor));
+        OnPropertyChanged(nameof(HideSystemCursor));
     }
 
     private void SaveSettings()
@@ -478,6 +710,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public void Dispose()
     {
+        _autoScaleWatcher.Dispose();
         _countdownTimer.Stop();
         var s = Interlocked.Exchange(ref _session, null);
         s?.Dispose();

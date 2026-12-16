@@ -39,7 +39,7 @@
                                 Padding="7,2"
                                 Margin="10,0,0,0"
                                 VerticalAlignment="Center">
-                            <TextBlock Text="Direct3D 11 • FSR 1.0 • NIS • FG 2×"
+                            <TextBlock Text="Direct3D 11 • FSR 1.0 • NIS • FG 2×/3×"
                                        Foreground="{StaticResource AccentBrush}"
                                        FontSize="11"
                                        FontWeight="SemiBold" />
@@ -116,8 +116,77 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <!-- LEFT COLUMN: Target Window + Upscaling -->
+                <!-- LEFT COLUMN: Profiles + Target Window + Upscaling -->
                 <StackPanel x:Name="LeftPanel" Grid.Row="0" Grid.Column="0">
+                    <!-- Game Profiles & Auto-Scale Card -->
+                    <Border Style="{StaticResource CardBorder}" Margin="0,0,0,14">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,12">
+                                <TextBlock Text="PERFIS POR JOGO &amp; AUTO-SCALE" Style="{StaticResource SectionHeader}" Margin="0" VerticalAlignment="Center" />
+                                <CheckBox Content="Auto-Scale global"
+                                          IsChecked="{Binding AutoScaleEnabled}"
+                                          Style="{StaticResource SwitchCheckBox}"
+                                          HorizontalAlignment="Right"
+                                          Margin="0"
+                                          AutomationProperties.Name="Ativar Auto-Scale global" />
+                            </DockPanel>
+
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ComboBox Grid.Column="0"
+                                          ItemsSource="{Binding Profiles}"
+                                          SelectedItem="{Binding SelectedProfile}"
+                                          DisplayMemberPath="DisplayLabel"
+                                          AutomationProperties.Name="Selecionar perfil de jogo" />
+                                <Button Grid.Column="1"
+                                        Content="Apagar"
+                                        Command="{Binding DeleteProfileCommand}"
+                                        Style="{StaticResource SecondaryButton}"
+                                        Margin="8,0,0,0"
+                                        AutomationProperties.Name="Apagar perfil selecionado" />
+                            </Grid>
+
+                            <CheckBox Content="Ativar Auto-Scale automático quando este jogo ganha foco"
+                                      IsChecked="{Binding SelectedProfileAutoScale}"
+                                      Visibility="{Binding IsCustomProfileSelected, Converter={StaticResource BoolToVis}}"
+                                      Style="{StaticResource SwitchCheckBox}"
+                                      Margin="0,0,0,10"
+                                      AutomationProperties.Name="Auto-Scale para este perfil" />
+
+                            <TextBlock Text="Criar novo perfil (nome do processo, ex.: eldenring, cs2):"
+                                       Style="{StaticResource FieldHint}"
+                                       Margin="0,0,0,6" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Grid.Column="0"
+                                         Text="{Binding NewProfileProcess, UpdateSourceTrigger=PropertyChanged}"
+                                         Height="34"
+                                         ToolTip="Nome do executável sem .exe (ex.: eldenring)"
+                                         AutomationProperties.Name="Nome do processo do jogo" />
+                                <Button Grid.Column="1"
+                                        Content="Da janela"
+                                        Command="{Binding FillProfileFromWindowCommand}"
+                                        Style="{StaticResource SecondaryButton}"
+                                        Margin="6,0,0,0"
+                                        ToolTip="Preencher automaticamente a partir da janela selecionada"
+                                        AutomationProperties.Name="Preencher processo a partir da janela" />
+                                <Button Grid.Column="2"
+                                        Content="+ Criar"
+                                        Command="{Binding CreateProfileCommand}"
+                                        Style="{StaticResource SecondaryButton}"
+                                        Margin="6,0,0,0"
+                                        AutomationProperties.Name="Criar novo perfil de jogo" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
                     <!-- Target Selection Card -->
                     <Border Style="{StaticResource CardBorder}" Margin="0,0,0,14">
                         <StackPanel>
@@ -262,7 +331,7 @@
                                       Margin="0,0,0,10"
                                       AutomationProperties.Name="Modo de geração de frames" />
 
-                            <TextBlock Text="Calcula pirâmides de luminância em GPU e estima vetores de movimento bidirecionais (Optical Flow) para sintetizar um frame intermédio entre cada par de frames reais (ex.: 60 → 120 FPS)."
+                            <TextBlock Text="Estima vetores de movimento bidirecionais (Optical Flow com suavização anti-artefactos) e deteta cortes de cena em GPU para gerar 1 frame intermédio (2×, ex.: 60 → 120 FPS) ou 2 frames intermédios (3×, ex.: 40 → 120 FPS)."
                                        Style="{StaticResource FieldHint}" />
                         </StackPanel>
                     </Border>
@@ -296,6 +365,18 @@
                                       IsChecked="{Binding HideSystemCursor}"
                                       Style="{StaticResource SwitchCheckBox}"
                                       AutomationProperties.Name="Ocultar cursor nativo do Windows" />
+
+                            <Separator Background="{StaticResource BorderBrush}" Margin="0,12,0,12" />
+
+                            <CheckBox Content="Minimizar para a barra de tarefas (System Tray) ao fechar no X"
+                                      IsChecked="{Binding MinimizeToTrayOnClose}"
+                                      Style="{StaticResource SwitchCheckBox}"
+                                      AutomationProperties.Name="Minimizar para a barra de tarefas ao fechar" />
+
+                            <CheckBox Content="Iniciar minimizado na barra de tarefas"
+                                      IsChecked="{Binding StartMinimized}"
+                                      Style="{StaticResource SwitchCheckBox}"
+                                      AutomationProperties.Name="Iniciar minimizado na barra de tarefas" />
 
                             <Separator Background="{StaticResource BorderBrush}" Margin="0,12,0,12" />
 

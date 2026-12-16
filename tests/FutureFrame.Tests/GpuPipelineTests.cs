@@ -19,8 +19,10 @@ public class GpuPipelineTests
     [InlineData("Fsr.hlsl", "PSRcas", "ps_5_0")]
     [InlineData("FrameGen.hlsl", "PSLumaDown4", "ps_5_0")]
     [InlineData("FrameGen.hlsl", "PSDown4", "ps_5_0")]
+    [InlineData("FrameGen.hlsl", "PSSceneCut", "ps_5_0")]
     [InlineData("FrameGen.hlsl", "PSFlowCoarse", "ps_5_0")]
     [InlineData("FrameGen.hlsl", "PSFlowRefine", "ps_5_0")]
+    [InlineData("FrameGen.hlsl", "PSFlowSmooth", "ps_5_0")]
     [InlineData("FrameGen.hlsl", "PSInterpolate", "ps_5_0")]
     [InlineData("Nis.hlsl", "NisMain", "cs_5_0")]
     public void AllShaders_CompileWithoutErrors(string file, string entry, string profile)
@@ -136,6 +138,63 @@ public class GpuPipelineTests
         // Optical flow warps both bars onto the midpoint [36..43], producing bright luma (>150).
         Assert.True(midLuma > 150, $"Expected motion-compensated bright bar at midpoint x=39, got luma={midLuma}.");
         Assert.True(bgLuma < 40, $"Expected dark background at x=10, got luma={bgLuma}.");
+    }
+
+    [Fact]
+    public void FrameInterpolator_SceneCut_SnapsToNearestRealFrameWithoutGhosting()
+    {
+        using var gpu = GpuContext.Create(useWarp: true);
+        using var interp = new FrameInterpolator(gpu);
+
+        const int w = 64, h = 64;
+        using var bright = CreateTextureWithPixels(gpu, w, h, (_, _) => (240, 240, 240, 255));
+        using var dark = CreateTextureWithPixels(gpu, w, h, (_, _) => (15, 15, 15, 255));
+        using var out1 = new RenderTexture(gpu.Device, w, h, Format.B8G8R8A8_UNorm);
+        using var out2 = new RenderTexture(gpu.Device, w, h, Format.B8G8R8A8_UNorm);
+
+        interp.PushFrame(bright.Srv, w, h);
+        interp.PushFrame(dark.Srv, w, h);
+
+        // t < 0.5 snaps to frame 0 (bright); t >= 0.5 snaps to frame 1 (dark) instead of ghosting grey (~128).
+        interp.Interpolate(bright.Srv, dark.Srv, out1, 1f / 3f);
+        interp.Interpolate(bright.Srv, dark.Srv, out2, 2f / 3f);
+
+        byte[] px1 = ReadbackBgra(gpu, out1.Texture, w, h);
+        byte[] px2 = ReadbackBgra(gpu, out2.Texture, w, h);
+        int center = (32 * w + 32) * 4;
+
+        Assert.True(px1[center] > 220, $"Expected snap to bright frame at t=1/3 on scene cut, got {px1[center]}.");
+        Assert.True(px2[center] < 30, $"Expected snap to dark frame at t=2/3 on scene cut, got {px2[center]}.");
+    }
+
+    [Fact]
+    public void FrameInterpolator_X3Mode_GeneratesDistinctOneThirdAndTwoThirdsFrames()
+    {
+        using var gpu = GpuContext.Create(useWarp: true);
+        using var interp = new FrameInterpolator(gpu);
+
+        const int w = 96, h = 64;
+        // Bar moves +18px: x=[24..33] -> x=[42..51].
+        // At t=1/3: expected around x=[30..39] (center ~34). At t=2/3: expected around x=[36..45] (center ~40).
+        using var f0 = CreateTextureWithPixels(gpu, w, h, (x, y) =>
+            (x >= 24 && x <= 33 && y >= 12 && y <= 51) ? ((byte)245, (byte)245, (byte)245, (byte)255) : ((byte)15, (byte)15, (byte)15, (byte)255));
+        using var f1 = CreateTextureWithPixels(gpu, w, h, (x, y) =>
+            (x >= 42 && x <= 51 && y >= 12 && y <= 51) ? ((byte)245, (byte)245, (byte)245, (byte)255) : ((byte)15, (byte)15, (byte)15, (byte)255));
+        using var mid1 = new RenderTexture(gpu.Device, w, h, Format.B8G8R8A8_UNorm);
+        using var mid2 = new RenderTexture(gpu.Device, w, h, Format.B8G8R8A8_UNorm);
+
+        interp.PushFrame(f0.Srv, w, h);
+        interp.PushFrame(f1.Srv, w, h);
+
+        // Both calls share the cached smoothed flow field.
+        interp.Interpolate(f0.Srv, f1.Srv, mid1, 1f / 3f);
+        interp.Interpolate(f0.Srv, f1.Srv, mid2, 2f / 3f);
+
+        byte[] p1 = ReadbackBgra(gpu, mid1.Texture, w, h);
+        byte[] p2 = ReadbackBgra(gpu, mid2.Texture, w, h);
+
+        Assert.True(p1[(32 * w + 34) * 4] > 150, $"Expected bright bar at t=1/3 (x=34), got {p1[(32 * w + 34) * 4]}.");
+        Assert.True(p2[(32 * w + 41) * 4] > 150, $"Expected bright bar at t=2/3 (x=41), got {p2[(32 * w + 41) * 4]}.");
     }
 
     private static unsafe RenderTexture CreateTextureWithPixels(

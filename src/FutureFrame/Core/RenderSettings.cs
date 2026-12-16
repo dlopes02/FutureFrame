@@ -35,6 +35,8 @@ public enum FrameGenMode
     Off,
     /// <summary>One interpolated frame between every pair of real frames (doubles the frame rate).</summary>
     X2,
+    /// <summary>Two interpolated frames (t=1/3, t=2/3) between every pair of real frames (triples the frame rate).</summary>
+    X3,
 }
 
 /// <summary>Immutable snapshot of everything the render thread needs. Swapped atomically at runtime.</summary>

@@ -134,8 +134,8 @@ public sealed class ScalingSession : IDisposable
             var outFps = new FpsCounter(1.0);
             var intervalEst = new FrameIntervalEstimator();
 
-            bool pendingRealFrame = false;
-            long realFrameDueTicks = 0;
+            // Scheduled sub-frames for X2 (1 remaining: real frame at t=1) and X3 (2 remaining: interp at t=2/3, then real at t=1).
+            var scheduledSteps = new Queue<(long DueTicks, float Time)>();
             long lastStatsEmit = Stopwatch.GetTimestamp();
             long statsPeriod = Stopwatch.Frequency / 4; // 4 Hz telemetry
             string hudText = "FutureFrame";
@@ -157,7 +157,7 @@ public sealed class ScalingSession : IDisposable
                 {
                     interpolator.Reset();
                     intervalEst.Reset();
-                    pendingRealFrame = false;
+                    scheduledSteps.Clear();
                     lastFgMode = curSettings.FrameGen;
                 }
                 ApplyCursorPolicy(curSettings);
@@ -182,11 +182,11 @@ public sealed class ScalingSession : IDisposable
                     }
                 }
 
-                // Wait until either a new captured frame arrives or a scheduled real frame is due.
+                // Wait until either a new captured frame arrives or the next scheduled sub-frame is due.
                 int waitMs = 16;
-                if (pendingRealFrame)
+                if (scheduledSteps.Count > 0)
                 {
-                    double remMs = (realFrameDueTicks - Stopwatch.GetTimestamp()) * 1000.0 / Stopwatch.Frequency;
+                    double remMs = (scheduledSteps.Peek().DueTicks - Stopwatch.GetTimestamp()) * 1000.0 / Stopwatch.Frequency;
                     waitMs = remMs <= 0.25 ? 0 : (int)Math.Min(16, Math.Ceiling(remMs));
                 }
 
@@ -202,9 +202,7 @@ public sealed class ScalingSession : IDisposable
                 using var frame = capture.TryGetLatestFrame();
                 if (frame != null)
                 {
-                    // If a scheduled real frame was still waiting when the next frame arrived, present it first
-                    // when tearing/unlocked, or drop straight to the new midpoint so latency never accumulates.
-                    pendingRealFrame = false;
+                    scheduledSteps.Clear();
 
                     using var rawTex = WindowCapture.GetTexture(frame);
                     var desc = rawTex.Description;
@@ -227,20 +225,32 @@ public sealed class ScalingSession : IDisposable
                         capFps.Tick(now);
                         intervalEst.AddFrame(frame.SystemRelativeTime);
 
-                        if (curSettings.FrameGen == FrameGenMode.X2)
+                        if (curSettings.FrameGen is FrameGenMode.X2 or FrameGenMode.X3)
                         {
                             interpolator.PushFrame(dstSlot.Srv, srcW, srcH);
                             if (interpolator.CanInterpolate && history[histIdx ^ 1] is { } prevSlot)
                             {
                                 var mid = RenderTexture.Ensure(ref interpTex, gpu.Device, srcW, srcH, Format.B8G8R8A8_UNorm);
-                                interpolator.Interpolate(prevSlot.Srv, dstSlot.Srv, mid, 0.5f);
+                                bool isX3 = curSettings.FrameGen == FrameGenMode.X3;
+                                float firstT = isX3 ? (1f / 3f) : 0.5f;
 
+                                interpolator.Interpolate(prevSlot.Srv, dstSlot.Srv, mid, firstT);
                                 PresentFrame(gpu, swapChain, backbufferRtv!, scaler, hud, mid.Srv,
                                     srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps);
 
-                                double halfMs = Math.Clamp(intervalEst.IntervalMs * 0.5, 2.0, 25.0);
-                                realFrameDueTicks = Stopwatch.GetTimestamp() + (long)(halfMs * Stopwatch.Frequency / 1000.0);
-                                pendingRealFrame = true;
+                                long anchor = Stopwatch.GetTimestamp();
+                                if (isX3)
+                                {
+                                    double stepMs = Math.Clamp(intervalEst.IntervalMs / 3.0, 2.0, 20.0);
+                                    long stepTicks = (long)(stepMs * Stopwatch.Frequency / 1000.0);
+                                    scheduledSteps.Enqueue((anchor + stepTicks, 2f / 3f));
+                                    scheduledSteps.Enqueue((anchor + stepTicks * 2, 1f));
+                                }
+                                else
+                                {
+                                    double halfMs = Math.Clamp(intervalEst.IntervalMs * 0.5, 2.0, 25.0);
+                                    scheduledSteps.Enqueue((anchor + (long)(halfMs * Stopwatch.Frequency / 1000.0), 1f));
+                                }
                             }
                             else
                             {
@@ -256,13 +266,23 @@ public sealed class ScalingSession : IDisposable
                     }
                 }
 
-                // Present the delayed real frame in X2 mode once its half-period expires.
+                // Present the next scheduled sub-frame (interpolated t=2/3 or real frame t=1) when due.
                 now = Stopwatch.GetTimestamp();
-                if (pendingRealFrame && now >= realFrameDueTicks && histIdx >= 0 && history[histIdx] is { } curSlot)
+                if (scheduledSteps.Count > 0 && now >= scheduledSteps.Peek().DueTicks && histIdx >= 0 && history[histIdx] is { } curSlot)
                 {
-                    pendingRealFrame = false;
-                    PresentFrame(gpu, swapChain, backbufferRtv!, scaler, hud, curSlot.Srv,
-                        srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps);
+                    var (_, t) = scheduledSteps.Dequeue();
+                    if (t < 0.99f && interpolator.CanInterpolate && history[histIdx ^ 1] is { } prevSlot)
+                    {
+                        var mid = RenderTexture.Ensure(ref interpTex, gpu.Device, srcW, srcH, Format.B8G8R8A8_UNorm);
+                        interpolator.Interpolate(prevSlot.Srv, curSlot.Srv, mid, t);
+                        PresentFrame(gpu, swapChain, backbufferRtv!, scaler, hud, mid.Srv,
+                            srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps);
+                    }
+                    else
+                    {
+                        PresentFrame(gpu, swapChain, backbufferRtv!, scaler, hud, curSlot.Srv,
+                            srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps);
+                    }
                 }
 
                 // Emit telemetry & refresh HUD text 4 times per second.
@@ -276,8 +296,8 @@ public sealed class ScalingSession : IDisposable
                         curSettings.ScalingType, curSettings.ScaleMode, curSettings.CustomFactor);
                     double factor = ScalingMath.EffectiveFactor(srcW, srcH, dest);
 
-                    hudText = curSettings.FrameGen == FrameGenMode.X2
-                        ? $"{cFps:0} → {oFps:0} FPS  |  {curSettings.ScalingType.ToString().ToUpperInvariant()} {factor:0.00}×  |  FG 2×"
+                    hudText = curSettings.FrameGen != FrameGenMode.Off
+                        ? $"{cFps:0} → {oFps:0} FPS  |  {curSettings.ScalingType.ToString().ToUpperInvariant()} {factor:0.00}×  |  FG {(curSettings.FrameGen == FrameGenMode.X3 ? "3×" : "2×")}"
                         : $"{oFps:0} FPS  |  {curSettings.ScalingType.ToString().ToUpperInvariant()} {factor:0.00}×  |  {srcW}×{srcH} → {dest.Width}×{dest.Height}";
 
                     StatsUpdated?.Invoke(new SessionStats(

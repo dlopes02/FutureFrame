@@ -1,18 +1,17 @@
-// Frame generation: hierarchical block-matching optical flow + motion-compensated interpolation.
+// Frame generation: hierarchical block-matching optical flow + spatial smoothing + scene-cut detection
+// + motion-compensated interpolation (supports 2x at t=0.5 and 3x at t=1/3, 2/3).
 //
 //   color (full) --PSLumaDown4--> luma L1 (1/4) --PSDown4--> luma L2 (1/16)
-//   L2(prev,cur) --PSFlowCoarse--> flow L2   (wide symmetric search)
-//   L1(prev,cur) + flow L2 --PSFlowRefine--> flow L1 (narrow search around the coarse vector)
-//   color(prev,cur) + flow L1 --PSInterpolate--> middle frame
-//
-// Flow vectors are stored in UV units and describe the motion from the previous to the
-// current frame. The search is symmetric around the pixel being generated, i.e. for a pixel
-// x of the middle frame we look for d minimising |prev(x - d/2) - cur(x + d/2)|, which yields
-// a hole-free vector field directly on the interpolated frame's grid.
+//   L2(prev,cur) --PSSceneCut--> 1x1 mean absolute difference (detects camera cuts / menus)
+//   L2(prev,cur) --PSFlowCoarse--> flow L2 (wide symmetric search)
+//   L1(prev,cur) + flow L2 --PSFlowRefine--> flow L1 (narrow search around coarse candidates)
+//   flow L1 --PSFlowSmooth--> smoothed flow L1 (edge-preserving 3x3 filter to remove HUD/edge outliers)
+//   color(prev,cur) + smoothed flow L1 + scene-cut --PSInterpolate--> intermediate frame at Time
 
 Texture2D<float4> TexA : register(t0); // previous (color or luma)
 Texture2D<float4> TexB : register(t1); // current  (color or luma)
 Texture2D<float4> TexFlow : register(t2);
+Texture2D<float4> TexCut  : register(t3); // 1x1 scene-cut score
 SamplerState PointSmp  : register(s0);
 SamplerState LinearSmp : register(s1);
 
@@ -22,8 +21,8 @@ cbuffer FrameGenCB : register(b0)
     float4 OutSize;  // size of the render target: w, h, 1/w, 1/h
     int    Radius;   // search radius in texels
     float  Lambda;   // motion regularisation strength
-    float  Time;     // interpolation position (0.5 = middle)
-    float  Pad;
+    float  Time;     // interpolation position (0.5 for 2x; 0.333 / 0.667 for 3x)
+    float  CutThreshold; // mean L2 luma diff above which a scene cut is declared
 };
 
 // Average of the 4x4 source block under each output texel, using 4 bilinear taps.
@@ -45,6 +44,24 @@ float4 PSDown4(VSOut i) : SV_Target
             + TexA.SampleLevel(LinearSmp, i.uv + float2(-o.x,  o.y), 0).r
             + TexA.SampleLevel(LinearSmp, i.uv + float2( o.x,  o.y), 0).r;
     return (c * 0.25).xxxx;
+}
+
+// Evaluates an 8x8 grid over L2 luma (prev vs cur) into a single 1x1 texel.
+// High values indicate a sudden camera cut, menu transition, or flash.
+float4 PSSceneCut(VSOut i) : SV_Target
+{
+    float diff = 0.0;
+    [unroll] for (int gy = 0; gy < 8; gy++)
+    {
+        [unroll] for (int gx = 0; gx < 8; gx++)
+        {
+            float2 uv = (float2(gx, gy) + 0.5) / 8.0;
+            float a = TexA.SampleLevel(LinearSmp, uv, 0).r;
+            float b = TexB.SampleLevel(LinearSmp, uv, 0).r;
+            diff += abs(a - b);
+        }
+    }
+    return (diff / 64.0).xxxx;
 }
 
 // Sum of absolute differences over a (2*P+1)^2 patch for a symmetric displacement d (uv).
@@ -138,10 +155,51 @@ float4 PSFlowRefine(VSOut i) : SV_Target
     return float4(best, bestCost, 1);
 }
 
+// Confidence-weighted bilateral 3x3 filter over the refined flow field.
+// Suppresses isolated outlier vectors on static HUD text and thin edges while preserving motion boundaries.
+float4 PSFlowSmooth(VSOut i) : SV_Target
+{
+    float4 center = TexA.SampleLevel(PointSmp, i.uv, 0);
+    float2 sumMv = 0;
+    float sumW = 0;
+    float2 t = InSize.zw;
+
+    [unroll] for (int dy = -1; dy <= 1; dy++)
+    {
+        [unroll] for (int dx = -1; dx <= 1; dx++)
+        {
+            float4 s = TexA.SampleLevel(PointSmp, i.uv + float2(dx, dy) * t, 0);
+            float spatialW = (dx == 0 && dy == 0) ? 2.0 : ((dx == 0 || dy == 0) ? 1.0 : 0.5);
+            // Lower matching cost (z) -> higher confidence weight.
+            float confW = 1.0 / (0.02 + s.z * 8.0);
+            // Bilateral range weight so foreground/background motion boundaries stay crisp.
+            float mvDiff = length((s.xy - center.xy) * InSize.xy);
+            float rangeW = exp(-mvDiff * 0.35);
+            float w = spatialW * confW * rangeW;
+            sumMv += s.xy * w;
+            sumW += w;
+        }
+    }
+
+    float2 smoothMv = sumW > 1e-5 ? (sumMv / sumW) : center.xy;
+    return float4(smoothMv, center.z, 1);
+}
+
 float4 PSInterpolate(VSOut i) : SV_Target
 {
-    float2 mv = TexFlow.SampleLevel(LinearSmp, i.uv, 0).xy;
     float t = Time;
+
+    // Scene-cut guard: on sudden camera cuts / menu switches, snap cleanly to the nearest real frame.
+    float cutScore = TexCut.Load(int3(0, 0, 0)).r;
+    if (cutScore >= CutThreshold)
+    {
+        float3 snap = (t < 0.5)
+            ? TexA.SampleLevel(LinearSmp, i.uv, 0).rgb
+            : TexB.SampleLevel(LinearSmp, i.uv, 0).rgb;
+        return float4(snap, 1.0);
+    }
+
+    float2 mv = TexFlow.SampleLevel(LinearSmp, i.uv, 0).xy;
 
     float3 a = TexA.SampleLevel(LinearSmp, i.uv - mv * t, 0).rgb;
     float3 b = TexB.SampleLevel(LinearSmp, i.uv + mv * (1.0 - t), 0).rgb;

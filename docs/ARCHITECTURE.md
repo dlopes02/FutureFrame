@@ -9,9 +9,11 @@ flowchart LR
     WGC["Windows.Graphics.Capture\n(Direct3D11CaptureFramePool)"] --> Crop["Recorte da Área Cliente\n(CopySubresourceRegion)"]
     Crop --> Hist["Ring Buffer GPU\n(Frame N-1 & Frame N)"]
     Hist --> FG{"Frame Gen 2×?"}
-    FG -- "Sim (t = 0.5)" --> Pyr["Pirâmides de Luminância\n(1/4 e 1/16 R16_Float)"]
-    Pyr --> Flow["Optical Flow Simétrico\n(Coarse L2 -> Refine L1)"]
-    Flow --> Warp["Interpolação Compensada\n+ Fallback Anti-Oclusão"]
+    FG -- "Sim (2× / 3×)" --> Pyr["Pirâmides de Luminância\n(1/4 e 1/16 R16_Float)"]
+    Pyr --> Cut["Deteção Scene-Cut\n(1×1 L2 Diff)"]
+    Pyr --> Flow["Optical Flow Simétrico\n(Coarse L2 -> Refine L1 -> Smooth)"]
+    Cut --> Warp["Interpolação Compensada\n(t=0.5 ou t=1/3, 2/3)"]
+    Flow --> Warp
     Warp --> Scale["Scaler GPU\n(FSR 1.0 / NIS / Bicubic / Bilinear / Integer / Nearest)"]
     FG -- "Não / Frame Real" --> Scale
     Scale --> RCAS["Nitidez AMD RCAS\n(Opcional 0–100%)"]
@@ -26,12 +28,13 @@ A janela de apresentação (`OverlayWindow`) combina três mecanismos nativos do
 2. **`SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE)`**: instrui o compositor DWM a excluir o *overlay* de qualquer sessão `Windows.Graphics.Capture`, impedindo o efeito de "espelho infinito".
 3. **`MaximumFrameLatency = 1` + `DXGI_SWAP_EFFECT_FLIP_DISCARD` + `AllowTearing`**: minimiza a latência de apresentação e permite taxas de atualização variáveis (VRR / FreeSync / G-Sync) quando o VSync está desligado.
 
-## Cadência Temporal da Geração de Frames 2×
+## Cadência Temporal da Geração de Frames (2× e 3×)
 
-Quando o modo **2× Optical Flow** está ativo e um novo frame `F_n` chega no instante `T`:
-1. O motor calcula imediatamente o frame intermédio `F_{n-0.5}` entre `F_{n-1}` e `F_n` usando busca simétrica por blocos em dois níveis de pirâmide (`1/16` com raio 6 e `1/4` com raio 2 + regularização de movimento) e apresenta-o de imediato em `T`.
-2. O frame real `F_n` é agendado para `T + 0.5 × Δt` (onde `Δt` é a média móvel exponencial do intervalo entre frames reais).
-3. Se o jogo pausar ou exibir uma imagem estática, o último frame apresentado no ecrã é sempre o frame **real** `F_n` sem artefactos.
+Quando o modo **2×** ou **3× Optical Flow** está ativo e um novo frame `F_n` chega no instante `T`:
+1. O motor calcula uma única vez por par `(F_{n-1}, F_n)` a métrica de corte de cena (`PSSceneCut`, 1×1) e o campo de vetores suavizado (`PSFlowCoarse` → `PSFlowRefine` → `PSFlowSmooth`). Se detetar corte de cena (`diff >= 0.25`), salta para o frame real mais próximo sem *ghosting*.
+2. Em **2×**, apresenta `F_{n-0.5}` em `T` e agenda o frame real `F_n` para `T + 0.5 × Δt`.
+3. Em **3×**, apresenta `F_{n-2/3}` (`t = 1/3`) em `T`, agenda `F_{n-1/3}` (`t = 2/3`) para `T + Δt/3` (reutilizando o *flow* em cache) e o frame real `F_n` para `T + 2Δt/3`.
+4. Se o jogo pausar ou exibir uma imagem estática, o último frame apresentado no ecrã é sempre o frame **real** `F_n` sem artefactos.
 
 ## Estrutura de Pastas
 

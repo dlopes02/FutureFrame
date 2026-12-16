@@ -32,7 +32,7 @@ public sealed class HudRenderer : IDisposable
         _d2dFactory = D2D1.D2D1CreateFactory<ID2D1Factory>(FactoryType.SingleThreaded);
         _dwFactory = DWrite.DWriteCreateFactory<IDWriteFactory>(Vortice.DirectWrite.FactoryType.Shared);
         // Consolas is guaranteed on every Windows 10/11 install and keeps FPS digits tabular (no width jitter).
-        _textFormat = _dwFactory.CreateTextFormat("Consolas", FontWeight.SemiBold, FontStyle.Normal, FontStretch.Normal, 14f);
+        _textFormat = _dwFactory.CreateTextFormat("Consolas", FontWeight.SemiBold, Vortice.DirectWrite.FontStyle.Normal, FontStretch.Normal, 14f);
         _textFormat.TextAlignment = TextAlignment.Leading;
         _textFormat.ParagraphAlignment = ParagraphAlignment.Center;
     }

@@ -12,6 +12,8 @@ public partial class MainWindow : Window
 {
     private readonly MainViewModel _vm;
     private readonly GlobalHotkeyService _hotkeyService = new();
+    private readonly TrayIconService _tray = new();
+    private bool _isExiting;
 
     public MainWindow()
     {
@@ -19,7 +21,13 @@ public partial class MainWindow : Window
         _vm = new MainViewModel();
         DataContext = _vm;
 
+        _tray.OpenRequested += () => Dispatcher.BeginInvoke(RestoreFromTray);
+        _tray.ToggleScalingRequested += () => Dispatcher.BeginInvoke(_vm.HandleGlobalHotkey);
+        _tray.ExitRequested += () => Dispatcher.BeginInvoke(ExitApplication);
+        _vm.ActiveStateChanged += (active, label) => Dispatcher.BeginInvoke(() => _tray.UpdateState(active, label));
+
         SourceInitialized += OnSourceInitialized;
+        Loaded += OnWindowLoaded;
         Closing += OnWindowClosing;
     }
 
@@ -29,6 +37,29 @@ public partial class MainWindow : Window
         _hotkeyService.Pressed += _vm.HandleGlobalHotkey;
         _vm.HotkeyChanged += RegisterHotkeyOrNotify;
         RegisterHotkeyOrNotify(_vm.GetConfiguredHotkey());
+    }
+
+    private void OnWindowLoaded(object sender, RoutedEventArgs e)
+    {
+        if (_vm.StartMinimized)
+            Hide();
+    }
+
+    private void RestoreFromTray()
+    {
+        if (!IsVisible) Show();
+        if (WindowState == WindowState.Minimized)
+            WindowState = WindowState.Normal;
+        Activate();
+        Topmost = true;
+        Topmost = false;
+        Focus();
+    }
+
+    private void ExitApplication()
+    {
+        _isExiting = true;
+        Close();
     }
 
     private void RegisterHotkeyOrNotify(Hotkey hotkey)
@@ -103,6 +134,15 @@ public partial class MainWindow : Window
 
     private void OnWindowClosing(object? sender, CancelEventArgs e)
     {
+        if (!_isExiting && _vm.MinimizeToTrayOnClose)
+        {
+            e.Cancel = true;
+            Hide();
+            _tray.ShowMinimizedHintOnce();
+            return;
+        }
+
+        _tray.Dispose();
         _hotkeyService.Dispose();
         _vm.Dispose();
         CursorGuard.RestoreAll();
