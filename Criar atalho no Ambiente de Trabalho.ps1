@@ -1,7 +1,7 @@
 # Cria um atalho "FutureFrame" no Ambiente de Trabalho e no Menu Iniciar.
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $exe  = Join-Path $root 'dist\FutureFrame.exe'
-$bat  = Join-Path $root 'Iniciar FutureFrame.bat'
+$bat  = Join-Path $root 'FutureFrame.bat'
 
 $shell = New-Object -ComObject WScript.Shell
 $targets = @(

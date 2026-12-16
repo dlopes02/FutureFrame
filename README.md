@@ -47,7 +47,7 @@ Inspirado no *Lossless Scaling*, o **FutureFrame** permite correr jogos ou aplic
 ### Abrir a aplicação (3 formas, da mais fácil à mais técnica)
 
 1. **Descarregar o `.exe`** — em [Releases](https://github.com/dlopes02/FutureFrame/releases) descarrega `FutureFrame-win-x64.zip`, extrai e abre `FutureFrame.exe` (autónomo, não precisa de .NET instalado).
-2. **Duplo clique em [`Iniciar FutureFrame.bat`](Iniciar%20FutureFrame.bat)** — na primeira vez compila sozinho (precisa do .NET 10 SDK) e depois abre logo.
+2. **Duplo clique em [`FutureFrame.bat`](FutureFrame.bat)** — na primeira vez compila sozinho (precisa do .NET 10 SDK) e depois abre logo.
    Opcional: corre `Criar atalho no Ambiente de Trabalho.ps1` (botão direito → *Executar com o PowerShell*) para teres um atalho **FutureFrame** no Ambiente de Trabalho e no Menu Iniciar.
 3. **Linha de comandos:** `dotnet run --project src/FutureFrame -c Release`.
 
