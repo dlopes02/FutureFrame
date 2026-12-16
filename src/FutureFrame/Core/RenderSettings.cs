@@ -33,10 +33,26 @@ public enum ScaleMode
 public enum FrameGenMode
 {
     Off,
-    /// <summary>One interpolated frame between every pair of real frames (doubles the frame rate).</summary>
+    /// <summary>1 interpolated frame per real pair (2x FPS).</summary>
     X2,
-    /// <summary>Two interpolated frames (t=1/3, t=2/3) between every pair of real frames (triples the frame rate).</summary>
+    /// <summary>2 interpolated frames per real pair (3x FPS).</summary>
     X3,
+    /// <summary>3 interpolated frames per real pair (4x FPS).</summary>
+    X4,
+    /// <summary>4 interpolated frames per real pair (5x FPS).</summary>
+    X5,
+}
+
+public static class FrameGenExtensions
+{
+    public static int Multiplier(this FrameGenMode mode) => mode switch
+    {
+        FrameGenMode.X2 => 2,
+        FrameGenMode.X3 => 3,
+        FrameGenMode.X4 => 4,
+        FrameGenMode.X5 => 5,
+        _ => 1,
+    };
 }
 
 /// <summary>Screen corner where the in-game Direct2D FPS/frametime HUD is drawn.</summary>

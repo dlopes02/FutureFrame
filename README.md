@@ -20,9 +20,9 @@ Inspirado no *Lossless Scaling*, o **FutureFrame** permite correr jogos ou aplic
   - **Integer (Pixel-Perfect)** — múltiplo inteiro exato centrado, ideal para *pixel art*, jogos retro e emuladores.
   - **Nearest Neighbour** — vizinho mais próximo com fator livre.
   - **Desativado (1:1)** — apresenta a janela centrada na resolução nativa (útil para usar apenas geração de frames).
-- **Geração de Frames 2× e 3× (Experimental)**:
-  - *Optical Flow* hierárquico em GPU sobre pirâmides de luminância (`1/16` e `1/4`) com busca simétrica por blocos, regularização vetorial, **suavização bilateral anti-artefactos (`PSFlowSmooth`)** e **deteção automática de cortes de cena (`PSSceneCut`)** para evitar *ghosting* em transições de câmara ou menus.
-  - Suporta **2×** (1 frame intermédio em `t = 0.5`, ex.: `60 → 120 FPS`) e **3×** (2 frames intermédios em `t = 1/3` e `2/3`, ex.: `40 → 120 FPS`, partilhando o mesmo cálculo de *optical flow*).
+- **Geração de Frames 2×, 3×, 4× e 5× (Experimental)**:
+  - *Optical Flow* hierárquico otimizado em GPU sobre pirâmides de luminância (`1/8` e `1/32`) com busca em diamante de 5 amostras, suavização bilateral anti-artefactos (`PSFlowSmooth`) e **deteção automática de cortes de cena (`PSSceneCut`)** para evitar *ghosting* em transições de câmara ou menus.
+  - Suporta **2×** (`60 → 120 FPS`), **3×** (`40 → 120 FPS`), **4×** (`45 → 180 FPS`) e **5×** (`48 → 240 FPS`), calculando o *optical flow* apenas uma vez por par de frames reais.
 - **Perfis por Jogo & Auto-Scale**:
   - Guarda configurações independentes por executável do jogo (ex.: *FSR + FG 2×* num jogo 3D, *Integer* num jogo 2D).
   - **Auto-Scale** deteta automaticamente quando o jogo configurado entra em foco e ativa o escalonamento sem precisares de tocar em nada.

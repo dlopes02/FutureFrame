@@ -63,11 +63,12 @@ public sealed class FrameInterpolator : IDisposable
         _flowValid = false;
     }
 
+    private static int Eighth(int v) => Math.Max(1, (v + 7) / 8);
     private static int Quarter(int v) => Math.Max(1, (v + 3) / 4);
 
     private static Vector4 SizeOf(RenderTexture t) => new(t.Width, t.Height, 1f / t.Width, 1f / t.Height);
 
-    /// <summary>Registers a new real frame (its luma pyramid is built immediately).</summary>
+    /// <summary>Registers a new real frame (its 1/8 + 1/32 luma pyramid is built immediately).</summary>
     public void PushFrame(ID3D11ShaderResourceView color, int width, int height)
     {
         if (width != _width || height != _height)
@@ -80,7 +81,10 @@ public sealed class FrameInterpolator : IDisposable
         _current = (_current + 1) & 1;
         _flowValid = false;
         var p = _pyramids[_current];
-        int w1 = Quarter(width), h1 = Quarter(height);
+        // Use 1/8 + 1/32 pyramid for HD/4K games (minimal GPU load alongside AAA titles),
+        // and 1/4 + 1/16 for small windows (<640px) so fine details keep enough texels.
+        int w1 = width >= 640 ? Eighth(width) : Quarter(width);
+        int h1 = width >= 640 ? Eighth(height) : Quarter(height);
         int w2 = Quarter(w1), h2 = Quarter(h1);
         var l1 = RenderTexture.Ensure(ref p.L1, _gpu.Device, w1, h1, Format.R16_Float);
         var l2 = RenderTexture.Ensure(ref p.L2, _gpu.Device, w2, h2, Format.R16_Float);

@@ -70,8 +70,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public IReadOnlyList<OptionItem<FrameGenMode>> FrameGenModes { get; } =
     [
         new(FrameGenMode.Off, "Desativado (Latência mínima)", "Apresenta apenas os frames nativos do jogo sem adicionar latência."),
-        new(FrameGenMode.X2, "2× Optical Flow (Duplica FPS)", "Gera 1 frame intermédio entre cada par real (ex.: 60 → 120 FPS). Recomendado para ≥ 45 FPS base."),
-        new(FrameGenMode.X3, "3× Optical Flow (Triplica FPS)", "Gera 2 frames intermédios por par real (ex.: 40 → 120 FPS) com deteção automática de cortes de cena."),
+        new(FrameGenMode.X2, "2× Optical Flow (Duplica FPS)", "Gera 1 frame intermédio por par real (ex.: 60 → 120 FPS). Melhor equilíbrio qualidade/fluidez."),
+        new(FrameGenMode.X3, "3× Optical Flow (Triplica FPS)", "Gera 2 frames intermédios por par real (ex.: 40 → 120 FPS). Ideal para monitores 120–144 Hz."),
+        new(FrameGenMode.X4, "4× Optical Flow (Quadruplica FPS)", "Gera 3 frames intermédios por par real (ex.: 45 → 180 FPS ou 60 → 240 FPS). Para monitores 144–240 Hz."),
+        new(FrameGenMode.X5, "5× Optical Flow (Quintuplica FPS)", "Gera 4 frames intermédios por par real (ex.: 48 → 240 FPS). Máxima fluidez em monitores 240+ Hz."),
     ];
 
     public IReadOnlyList<OptionItem<HudPosition>> HudPositions { get; } =
@@ -656,8 +658,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             if (!IsActive) return;
             string ft = ShowFrametime && stats.FrametimeMs > 0 ? $" ({stats.FrametimeMs:0.0} ms)" : string.Empty;
-            TelemetryText = stats.FrameGen != FrameGenMode.Off
-                ? $"{stats.CaptureFps:0} → {stats.OutputFps:0} FPS{ft}  •  {stats.SourceWidth}×{stats.SourceHeight} → {stats.OutputWidth}×{stats.OutputHeight} ({stats.ScaleFactor:0.00}×)  •  FG {(stats.FrameGen == FrameGenMode.X3 ? "3×" : "2×")}"
+            int mult = stats.FrameGen.Multiplier();
+            TelemetryText = mult > 1
+                ? $"{stats.CaptureFps:0} → {stats.OutputFps:0} FPS{ft}  •  {stats.SourceWidth}×{stats.SourceHeight} → {stats.OutputWidth}×{stats.OutputHeight} ({stats.ScaleFactor:0.00}×)  •  FG {mult}×"
                 : $"{stats.OutputFps:0} FPS{ft}  •  {stats.SourceWidth}×{stats.SourceHeight} → {stats.OutputWidth}×{stats.OutputHeight} ({stats.ScaleFactor:0.00}×)";
         });
     }

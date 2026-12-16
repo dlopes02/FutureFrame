@@ -106,25 +106,30 @@ public sealed class Scaler : IDisposable
 
             case ScalingType.Fsr:
             {
-                var mid = RenderTexture.Ensure(ref _intermediate, _gpu.Device, dest.Width, dest.Height, IntermediateFormat);
                 float sx = (float)srcW / dest.Width, sy = (float)srcH / dest.Height;
-                var easuCb = new FsrConstants
+                if (!sharpen)
                 {
-                    Con0 = new Vector4(sx, sy, 0.5f * sx - 0.5f, 0.5f * sy - 0.5f),
-                    DestOffset = Vector2.Zero,
-                    SrcMax = new Int2(srcW - 1, srcH - 1),
-                };
-                _gpu.Draw(_gpu.GetPixelShader("Fsr.hlsl", "PSEasu"), mid.Rtv,
-                    new Viewport(0, 0, dest.Width, dest.Height), easuCb, src);
-
-                if (sharpen)
-                {
-                    Rcas(mid, target, dest, settings.Sharpness);
+                    // Single-pass EASU directly into the swapchain backbuffer (zero intermediate texture).
+                    var directCb = new FsrConstants
+                    {
+                        Con0 = new Vector4(sx, sy, 0.5f * sx - 0.5f, 0.5f * sy - 0.5f),
+                        DestOffset = new Vector2(dest.X, dest.Y),
+                        SrcMax = new Int2(srcW - 1, srcH - 1),
+                    };
+                    _gpu.Draw(_gpu.GetPixelShader("Fsr.hlsl", "PSEasu"), target, destViewport, directCb, src);
                 }
                 else
                 {
-                    var copyCb = new ScaleConstants { SrcSize = new Vector4(mid.Width, mid.Height, 1f / mid.Width, 1f / mid.Height) };
-                    _gpu.Draw(_gpu.GetPixelShader("Scale.hlsl", "PSPoint"), target, destViewport, copyCb, mid.Srv);
+                    var mid = RenderTexture.Ensure(ref _intermediate, _gpu.Device, dest.Width, dest.Height, IntermediateFormat);
+                    var easuCb = new FsrConstants
+                    {
+                        Con0 = new Vector4(sx, sy, 0.5f * sx - 0.5f, 0.5f * sy - 0.5f),
+                        DestOffset = Vector2.Zero,
+                        SrcMax = new Int2(srcW - 1, srcH - 1),
+                    };
+                    _gpu.Draw(_gpu.GetPixelShader("Fsr.hlsl", "PSEasu"), mid.Rtv,
+                        new Viewport(0, 0, dest.Width, dest.Height), easuCb, src);
+                    Rcas(mid, target, dest, settings.Sharpness);
                 }
                 break;
             }

@@ -197,6 +197,38 @@ public class GpuPipelineTests
         Assert.True(p2[(32 * w + 41) * 4] > 150, $"Expected bright bar at t=2/3 (x=41), got {p2[(32 * w + 41) * 4]}.");
     }
 
+    [Fact]
+    public void FrameInterpolator_X5Mode_GeneratesFourIntermediateFrames()
+    {
+        using var gpu = GpuContext.Create(useWarp: true);
+        using var interp = new FrameInterpolator(gpu);
+
+        const int w = 128, h = 64;
+        // 16px bar moves +16px: x=[24..39] -> x=[40..55].
+        using var f0 = CreateTextureWithPixels(gpu, w, h, (x, y) =>
+            (x >= 24 && x <= 39 && y >= 12 && y <= 51) ? ((byte)245, (byte)245, (byte)245, (byte)255) : ((byte)15, (byte)15, (byte)15, (byte)255));
+        using var f1 = CreateTextureWithPixels(gpu, w, h, (x, y) =>
+            (x >= 40 && x <= 55 && y >= 12 && y <= 51) ? ((byte)245, (byte)245, (byte)245, (byte)255) : ((byte)15, (byte)15, (byte)15, (byte)255));
+        using var outTex = new RenderTexture(gpu.Device, w, h, Format.B8G8R8A8_UNorm);
+
+        interp.PushFrame(f0.Srv, w, h);
+        interp.PushFrame(f1.Srv, w, h);
+
+        // Verify all 4 intermediate timestamps (t = 0.2, 0.4, 0.6, 0.8) advance monotonically.
+        for (int k = 1; k <= 4; k++)
+        {
+            float t = k / 5f;
+            interp.Interpolate(f0.Srv, f1.Srv, outTex, t);
+            byte[] px = ReadbackBgra(gpu, outTex.Texture, w, h);
+            int expectedCenter = (int)Math.Round(31.5 + 16.0 * t);
+            Assert.True(px[(32 * w + expectedCenter) * 4] > 140,
+                $"Expected bright bar at t={t:0.0} (x={expectedCenter}), got {px[(32 * w + expectedCenter) * 4]}.");
+        }
+
+        Assert.Equal(4, FrameGenMode.X4.Multiplier());
+        Assert.Equal(5, FrameGenMode.X5.Multiplier());
+    }
+
     private static unsafe RenderTexture CreateTextureWithPixels(
         GpuContext gpu, int w, int h, Func<int, int, (byte B, byte G, byte R, byte A)> gen)
     {
