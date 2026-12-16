@@ -106,6 +106,16 @@ public sealed class Scaler : IDisposable
 
             case ScalingType.Fsr:
             {
+                // Fast path for 1:1 (no upscaling needed, e.g. Frame Generation only): skip 12-tap EASU completely.
+                if (srcW == dest.Width && srcH == dest.Height)
+                {
+                    if (sharpen)
+                        RcasSrv(src, srcW, srcH, target, dest, settings.Sharpness);
+                    else
+                        _gpu.Draw(_gpu.GetPixelShader("Scale.hlsl", "PSPoint"), target, destViewport, scaleCb, src);
+                    break;
+                }
+
                 float sx = (float)srcW / dest.Width, sy = (float)srcH / dest.Height;
                 if (!sharpen)
                 {
@@ -137,15 +147,18 @@ public sealed class Scaler : IDisposable
     }
 
     private void Rcas(RenderTexture input, ID3D11RenderTargetView target, PixelRect dest, double sharpness)
+        => RcasSrv(input.Srv, input.Width, input.Height, target, dest, sharpness);
+
+    private void RcasSrv(ID3D11ShaderResourceView srv, int width, int height, ID3D11RenderTargetView target, PixelRect dest, double sharpness)
     {
         var cb = new FsrConstants
         {
             DestOffset = new Vector2(dest.X, dest.Y),
             Sharpness = SharpnessToRcas(sharpness),
-            SrcMax = new Int2(input.Width - 1, input.Height - 1),
+            SrcMax = new Int2(width - 1, height - 1),
         };
         _gpu.Draw(_gpu.GetPixelShader("Fsr.hlsl", "PSRcas"), target,
-            new Viewport(dest.X, dest.Y, dest.Width, dest.Height), cb, input.Srv);
+            new Viewport(dest.X, dest.Y, dest.Width, dest.Height), cb, srv);
     }
 
     public void Dispose()

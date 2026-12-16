@@ -17,6 +17,7 @@ internal static unsafe class CaptureInterop
     private static readonly Guid IID_IGraphicsCaptureItem = new("79C3F95B-31F7-4EC2-A464-632EF5D30760");
     private static readonly Guid IID_IDirect3DDxgiInterfaceAccess = new("A9B3D012-3DF2-4EE3-B8D1-8695F457D3C1");
     private static readonly Guid IID_ID3D11Texture2D = new("6f15aaf2-d208-4e89-9ab4-489535d34f9c");
+    private static readonly Guid IID_IGraphicsCaptureSession5 = new("67c0ea62-1f85-5061-925a-239be0ac09cb");
 
     [DllImport("combase.dll", CharSet = CharSet.Unicode)]
     private static extern int WindowsCreateString(string sourceString, int length, out IntPtr hstring);
@@ -103,6 +104,39 @@ internal static unsafe class CaptureInterop
         {
             if (access != IntPtr.Zero) Marshal.Release(access);
             Marshal.Release(surfacePtr);
+        }
+    }
+
+    /// <summary>
+    /// Calls IGraphicsCaptureSession5::put_MinUpdateInterval via raw COM interop so Windows 11 24H2/26H2+
+    /// delivers captured frames above 60 FPS (matching the game's true frame rate) even on older WinRT SDK projections.
+    /// </summary>
+    public static bool TrySetMinUpdateInterval(GraphicsCaptureSession session, TimeSpan interval)
+    {
+        IntPtr sessionPtr = MarshalInspectable<GraphicsCaptureSession>.FromManaged(session);
+        IntPtr s5 = IntPtr.Zero;
+        try
+        {
+            Guid iid = IID_IGraphicsCaptureSession5;
+            if (Marshal.QueryInterface(sessionPtr, in iid, out s5) != 0 || s5 == IntPtr.Zero)
+                return false;
+
+            // IGraphicsCaptureSession5 : IInspectable (slots 0..5) { get_MinUpdateInterval (slot 6); put_MinUpdateInterval (slot 7); }
+            void** vtbl = *(void***)s5;
+            var putMinInterval = (delegate* unmanaged[Stdcall]<IntPtr, long, int>)vtbl[7];
+            int hr = putMinInterval(s5, interval.Ticks);
+            if (hr != 0 && interval.Ticks == 0)
+                hr = putMinInterval(s5, 1); // fallback to 100ns if 0 is rejected
+            return hr == 0;
+        }
+        catch
+        {
+            return false;
+        }
+        finally
+        {
+            if (s5 != IntPtr.Zero) Marshal.Release(s5);
+            if (sessionPtr != IntPtr.Zero) Marshal.Release(sessionPtr);
         }
     }
 }

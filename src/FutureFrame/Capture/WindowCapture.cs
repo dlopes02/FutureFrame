@@ -107,14 +107,8 @@ public sealed class WindowCapture : IDisposable
 
     private static void TryUncapCaptureRate(GraphicsCaptureSession session)
     {
-        // Windows 11 24H2+: ensure WGC delivers frames at the game/video's true refresh rate instead of throttling.
-        try
-        {
-            var prop = typeof(GraphicsCaptureSession).GetProperty("MinUpdateInterval");
-            if (prop != null && prop.CanWrite)
-                prop.SetValue(session, TimeSpan.Zero);
-        }
-        catch { }
+        // Windows 11 24H2/26H2+: DWM caps WGC to 60 Hz unless IGraphicsCaptureSession5::MinUpdateInterval is set to 0.
+        CaptureInterop.TrySetMinUpdateInterval(session, TimeSpan.Zero);
     }
 
     /// <summary>

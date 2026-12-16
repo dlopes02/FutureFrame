@@ -64,6 +64,25 @@ public class IntegrationPipelineTests
     }
 
     [Fact]
+    public void CaptureInterop_MinUpdateInterval_SucceedsOnWindows11_24H2Plus()
+    {
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100) || !FutureFrame.Capture.WindowCapture.IsSupported())
+            return;
+
+        using var gpu = GpuContext.Create(useWarp: false);
+        IntPtr hMon = FutureFrame.Interop.Native.MonitorFromWindow(
+            FutureFrame.Interop.Native.GetForegroundWindow(), FutureFrame.Interop.Native.MONITOR_DEFAULTTONEAREST);
+        using var d3dDev = FutureFrame.Capture.CaptureInterop.CreateDirect3DDevice(gpu.Device);
+        var item = FutureFrame.Capture.CaptureInterop.CreateItemForMonitor(hMon);
+        using var pool = Windows.Graphics.Capture.Direct3D11CaptureFramePool.CreateFreeThreaded(
+            d3dDev, Windows.Graphics.DirectX.DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, item.Size);
+        using var session = pool.CreateCaptureSession(item);
+
+        bool ok = FutureFrame.Capture.CaptureInterop.TrySetMinUpdateInterval(session, TimeSpan.Zero);
+        Assert.True(ok, "IGraphicsCaptureSession5::put_MinUpdateInterval(0) failed on Windows 11 24H2+.");
+    }
+
+    [Fact]
     public void MainViewModel_PersistsSettings_And_ManagesCountdownLifecycle()
     {
         string dir = Path.Combine(Path.GetTempPath(), "FutureFrameVmTest_" + Guid.NewGuid().ToString("N"));
