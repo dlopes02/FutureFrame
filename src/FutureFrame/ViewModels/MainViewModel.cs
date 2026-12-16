@@ -51,27 +51,35 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public IReadOnlyList<OptionItem<ScalingType>> ScalingTypes { get; } =
     [
-        new(ScalingType.Fsr, "AMD FSR 1.0 (EASU + RCAS)", "Upscaling espacial adaptativo a arestas com nitidez RCAS"),
-        new(ScalingType.Nis, "NVIDIA Image Scaling (NIS)", "Upscaler direcional de 6 taps com nitidez adaptativa (até 2×; acima disso usa FSR)"),
-        new(ScalingType.Bicubic, "Bicubic (Catmull-Rom)", "Interpolação suave de 9 amostras com boa definição"),
-        new(ScalingType.Bilinear, "Bilinear", "Filtragem linear rápida e leve"),
-        new(ScalingType.Integer, "Integer (Pixel-Perfect)", "Múltiplo inteiro exato — ideal para pixel art e retro"),
-        new(ScalingType.Nearest, "Nearest Neighbour", "Vizinho mais próximo sem filtragem"),
-        new(ScalingType.Off, "Desativado (1:1 centrado)", "Sem reescalonamento — útil apenas com geração de frames"),
+        new(ScalingType.Fsr, "AMD FSR 1.0 (Recomendado 3D)", "Reconstrói arestas diagonais + nitidez RCAS. Ideal para jogos 3D em qualquer placa gráfica."),
+        new(ScalingType.Nis, "NVIDIA Image Scaling (NIS)", "Filtro direcional de 6 taps da NVIDIA com nitidez adaptativa (suporta até 2× em qualquer GPU)."),
+        new(ScalingType.Integer, "Integer (Pixel-Perfect 2D)", "Multiplica cada píxel por um número inteiro exato (2×, 3×). Perfeito para pixel art, jogos 2D e retro."),
+        new(ScalingType.Bicubic, "Bicubic (Catmull-Rom)", "Interpolação suave de 9 amostras — ótimo equilíbrio para vídeo, anime e interfaces."),
+        new(ScalingType.Bilinear, "Bilinear (Ultra Leve)", "Filtragem linear simples com custo quase nulo na GPU."),
+        new(ScalingType.Nearest, "Nearest Neighbour", "Vizinho mais próximo sem suavização (permite escalas não inteiras)."),
+        new(ScalingType.Off, "Desativado (1:1 Original)", "Mantém o tamanho original centrado — útil se quiseres usar apenas a Geração de Frames."),
     ];
 
     public IReadOnlyList<OptionItem<ScaleMode>> ScaleModes { get; } =
     [
-        new(ScaleMode.Fit, "Ajustar (Manter proporção)"),
-        new(ScaleMode.Stretch, "Esticar (Ecrã inteiro)"),
-        new(ScaleMode.Custom, "Fator personalizado"),
+        new(ScaleMode.Fit, "Ajustar ao ecrã (manter proporção)"),
+        new(ScaleMode.Stretch, "Esticar para preencher todo o ecrã"),
+        new(ScaleMode.Custom, "Fator de escala manual (1.0× – 4.0×)"),
     ];
 
     public IReadOnlyList<OptionItem<FrameGenMode>> FrameGenModes { get; } =
     [
-        new(FrameGenMode.Off, "Desativado"),
-        new(FrameGenMode.X2, "2× Optical Flow (Experimental)"),
-        new(FrameGenMode.X3, "3× Optical Flow (Experimental)"),
+        new(FrameGenMode.Off, "Desativado (Latência mínima)", "Apresenta apenas os frames nativos do jogo sem adicionar latência."),
+        new(FrameGenMode.X2, "2× Optical Flow (Duplica FPS)", "Gera 1 frame intermédio entre cada par real (ex.: 60 → 120 FPS). Recomendado para ≥ 45 FPS base."),
+        new(FrameGenMode.X3, "3× Optical Flow (Triplica FPS)", "Gera 2 frames intermédios por par real (ex.: 40 → 120 FPS) com deteção automática de cortes de cena."),
+    ];
+
+    public IReadOnlyList<OptionItem<HudPosition>> HudPositions { get; } =
+    [
+        new(HudPosition.TopLeft, "Canto Superior Esquerdo"),
+        new(HudPosition.TopRight, "Canto Superior Direito"),
+        new(HudPosition.BottomLeft, "Canto Inferior Esquerdo"),
+        new(HudPosition.BottomRight, "Canto Inferior Direito"),
     ];
 
     public RelayCommand RefreshWindowsCommand { get; }
@@ -337,8 +345,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public ScalingType ScalingType
     {
         get => _selectedProfile.Render.ScalingType;
-        set => UpdateRender(_selectedProfile.Render with { ScalingType = value }, nameof(ScalingType), nameof(IsSharpnessApplicable), nameof(IsCustomScaleMode));
+        set => UpdateRender(_selectedProfile.Render with { ScalingType = value }, nameof(ScalingType), nameof(IsSharpnessApplicable), nameof(IsCustomScaleMode), nameof(SelectedScalingDescription));
     }
+
+    public string SelectedScalingDescription
+        => ScalingTypes.FirstOrDefault(x => x.Value == ScalingType)?.Description ?? string.Empty;
 
     public ScaleMode ScaleMode
     {
@@ -369,10 +380,13 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public FrameGenMode FrameGen
     {
         get => _selectedProfile.Render.FrameGen;
-        set => UpdateRender(_selectedProfile.Render with { FrameGen = value }, nameof(FrameGen), nameof(IsFrameGenActive));
+        set => UpdateRender(_selectedProfile.Render with { FrameGen = value }, nameof(FrameGen), nameof(IsFrameGenActive), nameof(SelectedFrameGenDescription));
     }
 
     public bool IsFrameGenActive => FrameGen != FrameGenMode.Off;
+
+    public string SelectedFrameGenDescription
+        => FrameGenModes.FirstOrDefault(x => x.Value == FrameGen)?.Description ?? string.Empty;
 
     // ---- Output & Cursor options ----
 
@@ -386,6 +400,18 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         get => _selectedProfile.Render.ShowFps;
         set => UpdateRender(_selectedProfile.Render with { ShowFps = value });
+    }
+
+    public bool ShowFrametime
+    {
+        get => _selectedProfile.Render.ShowFrametime;
+        set => UpdateRender(_selectedProfile.Render with { ShowFrametime = value });
+    }
+
+    public HudPosition HudPosition
+    {
+        get => _selectedProfile.Render.HudPosition;
+        set => UpdateRender(_selectedProfile.Render with { HudPosition = value });
     }
 
     public bool CaptureCursor
@@ -629,9 +655,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _dispatcher.BeginInvoke(() =>
         {
             if (!IsActive) return;
+            string ft = ShowFrametime && stats.FrametimeMs > 0 ? $" ({stats.FrametimeMs:0.0} ms)" : string.Empty;
             TelemetryText = stats.FrameGen != FrameGenMode.Off
-                ? $"{stats.CaptureFps:0} → {stats.OutputFps:0} FPS  •  {stats.SourceWidth}×{stats.SourceHeight} → {stats.OutputWidth}×{stats.OutputHeight} ({stats.ScaleFactor:0.00}×)  •  FG {(stats.FrameGen == FrameGenMode.X3 ? "3×" : "2×")}"
-                : $"{stats.OutputFps:0} FPS  •  {stats.SourceWidth}×{stats.SourceHeight} → {stats.OutputWidth}×{stats.OutputHeight} ({stats.ScaleFactor:0.00}×)";
+                ? $"{stats.CaptureFps:0} → {stats.OutputFps:0} FPS{ft}  •  {stats.SourceWidth}×{stats.SourceHeight} → {stats.OutputWidth}×{stats.OutputHeight} ({stats.ScaleFactor:0.00}×)  •  FG {(stats.FrameGen == FrameGenMode.X3 ? "3×" : "2×")}"
+                : $"{stats.OutputFps:0} FPS{ft}  •  {stats.SourceWidth}×{stats.SourceHeight} → {stats.OutputWidth}×{stats.OutputHeight} ({stats.ScaleFactor:0.00}×)";
         });
     }
 
@@ -668,6 +695,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private void NotifyAllRenderProperties()
     {
         OnPropertyChanged(nameof(ScalingType));
+        OnPropertyChanged(nameof(SelectedScalingDescription));
         OnPropertyChanged(nameof(ScaleMode));
         OnPropertyChanged(nameof(IsCustomScaleMode));
         OnPropertyChanged(nameof(IsSharpnessApplicable));
@@ -676,8 +704,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(SharpnessPercent));
         OnPropertyChanged(nameof(FrameGen));
         OnPropertyChanged(nameof(IsFrameGenActive));
+        OnPropertyChanged(nameof(SelectedFrameGenDescription));
         OnPropertyChanged(nameof(VSync));
         OnPropertyChanged(nameof(ShowFps));
+        OnPropertyChanged(nameof(ShowFrametime));
+        OnPropertyChanged(nameof(HudPosition));
         OnPropertyChanged(nameof(CaptureCursor));
         OnPropertyChanged(nameof(ClipCursor));
         OnPropertyChanged(nameof(HideSystemCursor));

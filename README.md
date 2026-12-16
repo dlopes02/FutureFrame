@@ -30,7 +30,7 @@ Inspirado no *Lossless Scaling*, o **FutureFrame** permite correr jogos ou aplic
   - Fechar a janela no **X** minimiza o FutureFrame para o ícone junto ao relógio do Windows (mantendo o atalho global e o Auto-Scale ativos em segundo plano), com menu rápido (*Abrir*, *Iniciar/Parar*, *Sair*) e opção de iniciar minimizado.
 - **Overlay Click-Through & Controlo de Cursor**:
   - Janela `DXGI FlipDiscard` *topmost* transparente a eventos de rato/teclado (`WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_NOACTIVATE`) com suporte a VRR/*tearing* quando VSync está desligado.
-  - HUD Direct2D/DirectWrite opcional com FPS de captura/saída, algoritmo e fator de escala.
+  - **HUD Direct2D/DirectWrite personalizável** com FPS reais → finais, **frametime em milissegundos (`ms`)**, algoritmo/escala e escolha de **qualquer um dos 4 cantos do ecrã**.
   - Opções para capturar cursor, confinar o cursor à área do jogo (*Clip Cursor*) e ocultar o cursor nativo com reposição automática garantida (`CursorGuard`).
 - **Interface WPF Escura & Atalho Global**:
   - Modo de contagem decrescente automática (clica em **Escalar**, alterna para o jogo e o FutureFrame bloqueia na janela em foco) ou seleção direta de janela.

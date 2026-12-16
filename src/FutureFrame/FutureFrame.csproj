@@ -14,8 +14,9 @@
     <RollForward>LatestMajor</RollForward>
     <AssemblyName>FutureFrame</AssemblyName>
     <RootNamespace>FutureFrame</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>0.4.0</Version>
     <Product>FutureFrame</Product>
+    <ApplicationIcon>Assets\FutureFrame.ico</ApplicationIcon>
     <Description>Real-time window upscaling and frame generation for Windows.</Description>
     <Platforms>x64</Platforms>
     <PlatformTarget>x64</PlatformTarget>
@@ -24,6 +25,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Resource Include="Assets\FutureFrame.ico" />
     <EmbeddedResource Include="Shaders\*.hlsl" LogicalName="FutureFrame.Shaders.%(Filename)%(Extension)" />
   </ItemGroup>
 

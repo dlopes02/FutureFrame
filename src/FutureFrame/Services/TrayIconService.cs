@@ -6,14 +6,29 @@ using Forms = System.Windows.Forms;
 namespace FutureFrame.Services;
 
 /// <summary>
-/// System Tray icon and context menu so FutureFrame can stay running in the background
-/// when closed with the window X button, keeping global hotkeys and Auto-Scale active.
+/// System Tray icon and dark-styled context menu so FutureFrame stays accessible in the background
+/// when closed via the window X button, keeping global hotkeys and Auto-Scale active.
 /// </summary>
 public sealed class TrayIconService : IDisposable
 {
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool DestroyIcon(IntPtr hIcon);
+
+    private sealed class DarkMenuColors : Forms.ProfessionalColorTable
+    {
+        public override Color ToolStripDropDownBackground => Color.FromArgb(18, 24, 38);
+        public override Color ImageMarginGradientBegin => Color.FromArgb(18, 24, 38);
+        public override Color ImageMarginGradientMiddle => Color.FromArgb(18, 24, 38);
+        public override Color ImageMarginGradientEnd => Color.FromArgb(18, 24, 38);
+        public override Color MenuBorder => Color.FromArgb(42, 58, 92);
+        public override Color MenuItemBorder => Color.FromArgb(56, 189, 248);
+        public override Color MenuItemSelected => Color.FromArgb(30, 48, 78);
+        public override Color MenuItemSelectedGradientBegin => Color.FromArgb(30, 48, 78);
+        public override Color MenuItemSelectedGradientEnd => Color.FromArgb(30, 48, 78);
+        public override Color SeparatorDark => Color.FromArgb(38, 52, 82);
+        public override Color SeparatorLight => Color.FromArgb(38, 52, 82);
+    }
 
     private readonly Forms.NotifyIcon _notifyIcon;
     private readonly Forms.ToolStripMenuItem _toggleItem;
@@ -28,18 +43,39 @@ public sealed class TrayIconService : IDisposable
 
     public TrayIconService()
     {
-        _idleIcon = CreateAppIcon(active: false);
-        _activeIcon = CreateAppIcon(active: true);
+        _idleIcon = CreateEmblemIcon(active: false);
+        _activeIcon = CreateEmblemIcon(active: true);
 
-        var menu = new Forms.ContextMenuStrip();
-        var openItem = new Forms.ToolStripMenuItem("Abrir FutureFrame");
-        openItem.Font = new Font(openItem.Font, FontStyle.Bold);
+        var menu = new Forms.ContextMenuStrip
+        {
+            Renderer = new Forms.ToolStripProfessionalRenderer(new DarkMenuColors()),
+            ShowImageMargin = false,
+            BackColor = Color.FromArgb(18, 24, 38),
+            ForeColor = Color.FromArgb(241, 245, 249),
+            Font = new Font("Segoe UI", 9.5f, FontStyle.Regular),
+            Padding = new Forms.Padding(4),
+        };
+
+        var openItem = new Forms.ToolStripMenuItem("Abrir FutureFrame")
+        {
+            ForeColor = Color.FromArgb(241, 245, 249),
+            Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
+            Padding = new Forms.Padding(8, 4, 8, 4),
+        };
         openItem.Click += (_, _) => OpenRequested?.Invoke();
 
-        _toggleItem = new Forms.ToolStripMenuItem("Iniciar Escalonamento");
+        _toggleItem = new Forms.ToolStripMenuItem("Iniciar Escalonamento")
+        {
+            ForeColor = Color.FromArgb(56, 189, 248),
+            Padding = new Forms.Padding(8, 4, 8, 4),
+        };
         _toggleItem.Click += (_, _) => ToggleScalingRequested?.Invoke();
 
-        var exitItem = new Forms.ToolStripMenuItem("Sair do FutureFrame");
+        var exitItem = new Forms.ToolStripMenuItem("Sair do FutureFrame")
+        {
+            ForeColor = Color.FromArgb(248, 113, 113),
+            Padding = new Forms.Padding(8, 4, 8, 4),
+        };
         exitItem.Click += (_, _) => ExitRequested?.Invoke();
 
         menu.Items.Add(openItem);
@@ -63,11 +99,11 @@ public sealed class TrayIconService : IDisposable
 
         _notifyIcon.Icon = isActive ? _activeIcon : _idleIcon;
         _toggleItem.Text = isActive ? "Parar Escalonamento" : "Iniciar Escalonamento";
+        _toggleItem.ForeColor = isActive ? Color.FromArgb(74, 222, 128) : Color.FromArgb(56, 189, 248);
 
         string tip = isActive && !string.IsNullOrWhiteSpace(activeTarget)
             ? $"FutureFrame — Ativo: {activeTarget}"
             : (isActive ? "FutureFrame — Escalonamento Ativo" : "FutureFrame — Em segundo plano");
-        // NotifyIcon.Text is capped at 63 characters in Win32.
         _notifyIcon.Text = tip.Length > 63 ? tip[..63] : tip;
     }
 
@@ -82,24 +118,50 @@ public sealed class TrayIconService : IDisposable
             Forms.ToolTipIcon.Info);
     }
 
-    private static Icon CreateAppIcon(bool active)
+    private static Icon CreateEmblemIcon(bool active)
     {
-        using var bmp = new Bitmap(32, 32);
+        const int sz = 32;
+        using var bmp = new Bitmap(sz, sz);
         using (var g = Graphics.FromImage(bmp))
         {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.SmoothingMode = SmoothingMode.HighQuality;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             g.Clear(Color.Transparent);
 
-            using var bgBrush = new SolidBrush(Color.FromArgb(14, 22, 36));
-            using var borderPen = new Pen(active ? Color.FromArgb(34, 197, 94) : Color.FromArgb(56, 189, 248), 2.2f);
-            using var path = RoundedRect(new Rectangle(2, 2, 28, 28), 7);
-            g.FillPath(bgBrush, path);
-            g.DrawPath(borderPen, path);
+            Color primary = active ? Color.FromArgb(34, 197, 94) : Color.FromArgb(56, 189, 248);
+            Color secondary = active ? Color.FromArgb(16, 185, 129) : Color.FromArgb(129, 140, 248);
+            Color highlight = active ? Color.FromArgb(220, 252, 231) : Color.FromArgb(224, 242, 254);
 
-            using var font = new Font("Segoe UI", 11.5f, FontStyle.Bold, GraphicsUnit.Point);
-            using var textBrush = new SolidBrush(active ? Color.FromArgb(74, 222, 128) : Color.FromArgb(56, 189, 248));
-            using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-            g.DrawString("FF", font, textBrush, new RectangleF(1, 2, 30, 29), sf);
+            using var bgPath = RoundedRect(new RectangleF(1.5f, 1.5f, 29f, 29f), 7f);
+            using var bgBrush = new LinearGradientBrush(new PointF(0, 0), new PointF(sz, sz),
+                Color.FromArgb(10, 16, 32), Color.FromArgb(20, 31, 60));
+            using var borderPen = new Pen(primary, 1.8f);
+            g.FillPath(bgBrush, bgPath);
+            g.DrawPath(borderPen, bgPath);
+
+            // Back ghost frame (bottom-left)
+            using var backPath = RoundedRect(new RectangleF(6f, 11f, 13f, 13f), 3f);
+            using var backFill = new SolidBrush(Color.FromArgb(55, secondary));
+            using var backPen = new Pen(Color.FromArgb(185, secondary), 1.4f);
+            g.FillPath(backFill, backPath);
+            g.DrawPath(backPen, backPath);
+
+            // Front upscaled frame (top-right)
+            using var frontPath = RoundedRect(new RectangleF(11f, 6.5f, 15f, 15f), 3.2f);
+            using var frontFill = new SolidBrush(Color.FromArgb(95, primary));
+            using var frontPen = new Pen(primary, 1.6f);
+            g.FillPath(frontFill, frontPath);
+            g.DrawPath(frontPen, frontPath);
+
+            // Diagonal upscale arrow
+            using var arrowPen = new Pen(highlight, 1.9f)
+            {
+                StartCap = LineCap.Round,
+                EndCap = LineCap.Round,
+                LineJoin = LineJoin.Round,
+            };
+            g.DrawLine(arrowPen, 14.5f, 18f, 22f, 10.5f);
+            g.DrawLines(arrowPen, [new PointF(17.5f, 10.2f), new PointF(22.2f, 10.2f), new PointF(22.2f, 14.9f)]);
         }
 
         IntPtr hIcon = bmp.GetHicon();
@@ -114,9 +176,9 @@ public sealed class TrayIconService : IDisposable
         }
     }
 
-    private static GraphicsPath RoundedRect(Rectangle bounds, int radius)
+    private static GraphicsPath RoundedRect(RectangleF bounds, float radius)
     {
-        int d = radius * 2;
+        float d = radius * 2f;
         var path = new GraphicsPath();
         path.AddArc(bounds.X, bounds.Y, d, d, 180, 90);
         path.AddArc(bounds.Right - d, bounds.Y, d, d, 270, 90);

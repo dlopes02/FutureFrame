@@ -39,17 +39,28 @@ public enum FrameGenMode
     X3,
 }
 
+/// <summary>Screen corner where the in-game Direct2D FPS/frametime HUD is drawn.</summary>
+public enum HudPosition
+{
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight,
+}
+
 /// <summary>Immutable snapshot of everything the render thread needs. Swapped atomically at runtime.</summary>
 public sealed record RenderSettings
 {
     public ScalingType ScalingType { get; init; } = ScalingType.Fsr;
     public ScaleMode ScaleMode { get; init; } = ScaleMode.Fit;
     public double CustomFactor { get; init; } = 2.0;
-    /// <summary>0 = no sharpening, 1 = maximum (RCAS).</summary>
+    /// <summary>0 = no sharpening, 1 = maximum (RCAS / NIS).</summary>
     public double Sharpness { get; init; } = 0.5;
     public FrameGenMode FrameGen { get; init; } = FrameGenMode.Off;
     public bool VSync { get; init; } = true;
     public bool ShowFps { get; init; } = true;
+    public bool ShowFrametime { get; init; } = true;
+    public HudPosition HudPosition { get; init; } = HudPosition.TopLeft;
     public bool CaptureCursor { get; init; } = true;
     public bool ClipCursor { get; init; } = false;
     public bool HideSystemCursor { get; init; } = false;

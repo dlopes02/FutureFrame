@@ -12,6 +12,7 @@ namespace FutureFrame.Services;
 public sealed record SessionStats(
     double CaptureFps,
     double OutputFps,
+    double FrametimeMs,
     int SourceWidth,
     int SourceHeight,
     int OutputWidth,
@@ -292,16 +293,18 @@ public sealed class ScalingSession : IDisposable
                     lastStatsEmit = now;
                     double cFps = capFps.GetFps(now);
                     double oFps = outFps.GetFps(now);
+                    double ftMs = oFps > 0.5 ? (1000.0 / oFps) : 0.0;
                     var dest = ScalingMath.ComputeDestRect(srcW, srcH, outW, outH,
                         curSettings.ScalingType, curSettings.ScaleMode, curSettings.CustomFactor);
                     double factor = ScalingMath.EffectiveFactor(srcW, srcH, dest);
 
+                    string ftPart = curSettings.ShowFrametime && ftMs > 0 ? $" ({ftMs:0.0} ms)" : string.Empty;
                     hudText = curSettings.FrameGen != FrameGenMode.Off
-                        ? $"{cFps:0} → {oFps:0} FPS  |  {curSettings.ScalingType.ToString().ToUpperInvariant()} {factor:0.00}×  |  FG {(curSettings.FrameGen == FrameGenMode.X3 ? "3×" : "2×")}"
-                        : $"{oFps:0} FPS  |  {curSettings.ScalingType.ToString().ToUpperInvariant()} {factor:0.00}×  |  {srcW}×{srcH} → {dest.Width}×{dest.Height}";
+                        ? $"{cFps:0} → {oFps:0} FPS{ftPart}  |  {curSettings.ScalingType.ToString().ToUpperInvariant()} {factor:0.00}×  |  FG {(curSettings.FrameGen == FrameGenMode.X3 ? "3×" : "2×")}"
+                        : $"{oFps:0} FPS{ftPart}  |  {curSettings.ScalingType.ToString().ToUpperInvariant()} {factor:0.00}×  |  {srcW}×{srcH} → {dest.Width}×{dest.Height}";
 
                     StatsUpdated?.Invoke(new SessionStats(
-                        cFps, oFps, srcW, srcH, dest.Width, dest.Height, factor,
+                        cFps, oFps, ftMs, srcW, srcH, dest.Width, dest.Height, factor,
                         curSettings.ScalingType, curSettings.FrameGen));
                 }
             }
@@ -371,7 +374,7 @@ public sealed class ScalingSession : IDisposable
         scaler.Render(srcSrv, srcW, srcH, backbufferRtv, dest, settings);
 
         if (settings.ShowFps)
-            hud.Draw(hudText);
+            hud.Draw(hudText, settings.HudPosition, outW, outH);
 
         uint sync = settings.VSync ? 1u : 0u;
         var flags = (!settings.VSync && allowTearing) ? PresentFlags.AllowTearing : PresentFlags.None;

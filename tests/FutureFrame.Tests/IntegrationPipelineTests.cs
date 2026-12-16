@@ -50,11 +50,11 @@ public class IntegrationPipelineTests
         gpu.Context.ClearRenderTargetView(output.Rtv, new Color4(0, 0, 0, 1));
         scaler.Render(midFrame.Srv, srcW, srcH, output.Rtv, dest, settings);
 
-        // 3. Draw Direct2D HUD onto the same DXGI surface.
+        // 3. Draw Direct2D HUD onto the same DXGI surface in BottomRight corner with frametime.
         using (var surface = output.Texture.QueryInterface<IDXGISurface>())
         {
             hud.AttachBackbuffer(surface);
-            hud.Draw("60 → 120 FPS | FSR 2.00× | FG 2×");
+            hud.Draw("60 → 120 FPS (8.3 ms) | FSR 2.00× | FG 2×", HudPosition.BottomRight, outW, outH);
         }
 
         // 4. Verify letterbox bar at Y=0 is pure black, while scaled motion midpoint (X=22*2+8=52, Y=4+18*2=40) is bright.
@@ -154,6 +154,44 @@ public class IntegrationPipelineTests
                 reloaded.DeleteSelectedProfile();
                 Assert.Single(reloaded.Profiles);
                 Assert.False(reloaded.IsCustomProfileSelected);
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void HudRenderer_ComputesAllFourCorners_And_ViewModelPersistsHudSettings()
+    {
+        var tl = HudRenderer.ComputeOrigin(HudPosition.TopLeft, 200f, 32f, 1920, 1080, 16f);
+        var tr = HudRenderer.ComputeOrigin(HudPosition.TopRight, 200f, 32f, 1920, 1080, 16f);
+        var bl = HudRenderer.ComputeOrigin(HudPosition.BottomLeft, 200f, 32f, 1920, 1080, 16f);
+        var br = HudRenderer.ComputeOrigin(HudPosition.BottomRight, 200f, 32f, 1920, 1080, 16f);
+
+        Assert.Equal((16f, 16f), tl);
+        Assert.Equal((1704f, 16f), tr);
+        Assert.Equal((16f, 1032f), bl);
+        Assert.Equal((1704f, 1032f), br);
+
+        string dir = Path.Combine(Path.GetTempPath(), "FutureFrameHudTest_" + Guid.NewGuid().ToString("N"));
+        string path = Path.Combine(dir, "settings.json");
+        try
+        {
+            var store = new SettingsStore(path);
+            using (var vm = new MainViewModel(store, Dispatcher.CurrentDispatcher))
+            {
+                vm.HudPosition = HudPosition.BottomRight;
+                vm.ShowFrametime = false;
+                Assert.NotEmpty(vm.SelectedScalingDescription);
+                Assert.NotEmpty(vm.SelectedFrameGenDescription);
+            }
+
+            using (var reloaded = new MainViewModel(store, Dispatcher.CurrentDispatcher))
+            {
+                Assert.Equal(HudPosition.BottomRight, reloaded.HudPosition);
+                Assert.False(reloaded.ShowFrametime);
             }
         }
         finally
