@@ -81,10 +81,19 @@ public sealed class FrameInterpolator : IDisposable
         _current = (_current + 1) & 1;
         _flowValid = false;
         var p = _pyramids[_current];
-        // Use 1/8 + 1/32 pyramid for HD/4K games (minimal GPU load alongside AAA titles),
-        // and 1/4 + 1/16 for small windows (<640px) so fine details keep enough texels.
-        int w1 = width >= 640 ? Eighth(width) : Quarter(width);
-        int h1 = width >= 640 ? Eighth(height) : Quarter(height);
+        // Cap L1 width at 160px for HD/4K games so optical flow stays <0.2ms on GPU without starving AAA games,
+        // while keeping 1/4 pyramid on small windows (<640px) for fine-detail accuracy.
+        int w1, h1;
+        if (width >= 640)
+        {
+            w1 = Math.Min(160, Eighth(width));
+            h1 = Math.Max(1, (int)Math.Round(height * (w1 / (double)width)));
+        }
+        else
+        {
+            w1 = Quarter(width);
+            h1 = Quarter(height);
+        }
         int w2 = Quarter(w1), h2 = Quarter(h1);
         var l1 = RenderTexture.Ensure(ref p.L1, _gpu.Device, w1, h1, Format.R16_Float);
         var l2 = RenderTexture.Ensure(ref p.L2, _gpu.Device, w2, h2, Format.R16_Float);
