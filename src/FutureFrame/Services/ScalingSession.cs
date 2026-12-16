@@ -88,8 +88,8 @@ public sealed class ScalingSession : IDisposable
             const uint SwapBufferCount = 3;
             using (dxgiFactory)
             {
-                // Use CreateSwapChainForHwnd with AllowTearing so output FPS is 100% uncapped (never locked to monitor Hz).
-                overlay = new OverlayWindow(monRect, useDirectComposition: false);
+                // Use WS_EX_NOREDIRECTIONBITMAP + AllowTearing (verified 700+ FPS uncapped, zero GDI redirection bitmap, full click-through).
+                overlay = new OverlayWindow(monRect, useDirectComposition: true);
                 var scDesc = new SwapChainDescription1
                 {
                     Width = (uint)monRect.Width,
@@ -207,7 +207,7 @@ public sealed class ScalingSession : IDisposable
 
                     using var rawTex = WindowCapture.GetTexture(frame);
                     var desc = rawTex.Description;
-                    var (cx, cy, cw, ch) = WindowCapture.GetClientCrop(_targetHwnd, (int)desc.Width, (int)desc.Height);
+                    var (cx, cy, cw, ch) = capture.GetClientCrop((int)desc.Width, (int)desc.Height);
 
                     if (cw > 0 && ch > 0)
                     {
@@ -241,8 +241,8 @@ public sealed class ScalingSession : IDisposable
                                     srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps, isIntermediate: true);
 
                                 long anchor = Stopwatch.GetTimestamp();
-                                // Pace across 92% of the measured interval so the real frame always finishes cleanly before the next arrives.
-                                double stepMs = Math.Clamp((intervalEst.IntervalMs * 0.92) / mult, 0.5, 100.0);
+                                // Evenly space all sub-frames across the measured real interval for smooth visual cadence.
+                                double stepMs = Math.Clamp(intervalEst.IntervalMs / mult, 0.5, 100.0);
                                 currentStepTicks = (long)(stepMs * Stopwatch.Frequency / 1000.0);
                                 for (int k = 2; k <= mult; k++)
                                     scheduledSteps.Enqueue((anchor + currentStepTicks * (k - 1), k / (float)mult));

@@ -26,6 +26,8 @@ public sealed class WindowCapture : IDisposable
     private volatile bool _closed;
 
     public IntPtr Hwnd { get; }
+    public bool IsMonitorCapture { get; }
+    internal RECT MonitorBounds { get; }
 
     /// <summary>Signalled whenever a new frame is available.</summary>
     public AutoResetEvent FrameEvent { get; } = new(false);
@@ -39,11 +41,32 @@ public sealed class WindowCapture : IDisposable
         catch { return false; }
     }
 
-    public WindowCapture(ID3D11Device device, IntPtr hwnd, bool captureCursor)
+    public WindowCapture(ID3D11Device device, IntPtr hwnd, bool captureCursor, bool preferMonitorCapture = true)
     {
         Hwnd = hwnd;
         _device = CaptureInterop.CreateDirect3DDevice(device);
-        _item = CaptureInterop.CreateItemForWindow(hwnd);
+
+        GraphicsCaptureItem? item = null;
+        if (preferMonitorCapture)
+        {
+            try
+            {
+                IntPtr hMon = Native.MonitorFromWindow(hwnd, Native.MONITOR_DEFAULTTONEAREST);
+                if (hMon != IntPtr.Zero)
+                {
+                    item = CaptureInterop.CreateItemForMonitor(hMon);
+                    IsMonitorCapture = true;
+                    MonitorBounds = Native.GetMonitorRect(hwnd);
+                }
+            }
+            catch
+            {
+                item = null;
+                IsMonitorCapture = false;
+            }
+        }
+
+        _item = item ?? CaptureInterop.CreateItemForWindow(hwnd);
         _item.Closed += (_, _) => { _closed = true; FrameEvent.Set(); };
         _poolSize = _item.Size;
 
@@ -127,7 +150,29 @@ public sealed class WindowCapture : IDisposable
     public static ID3D11Texture2D GetTexture(Direct3D11CaptureFrame frame) => CaptureInterop.GetTexture(frame.Surface);
 
     /// <summary>
-    /// Region of the captured frame that contains the window's client area (strips the title bar and borders).
+    /// Region of the captured frame that contains the window's client area (strips title bar/borders,
+    /// or crops the target window out of a full-monitor capture).
+    /// </summary>
+    public (int X, int Y, int Width, int Height) GetClientCrop(int frameWidth, int frameHeight)
+    {
+        if (IsMonitorCapture)
+        {
+            if (Native.TryGetClientScreenRect(Hwnd, out var client))
+            {
+                int x = Math.Clamp(client.Left - MonitorBounds.Left, 0, Math.Max(0, frameWidth - 1));
+                int y = Math.Clamp(client.Top - MonitorBounds.Top, 0, Math.Max(0, frameHeight - 1));
+                int w = Math.Min(client.Width, frameWidth - x);
+                int h = Math.Min(client.Height, frameHeight - y);
+                if (w > 0 && h > 0) return (x, y, w, h);
+            }
+            return (0, 0, frameWidth, frameHeight);
+        }
+
+        return GetClientCrop(Hwnd, frameWidth, frameHeight);
+    }
+
+    /// <summary>
+    /// Region of a window-captured frame that contains the window's client area.
     /// </summary>
     public static (int X, int Y, int Width, int Height) GetClientCrop(IntPtr hwnd, int frameWidth, int frameHeight)
     {
