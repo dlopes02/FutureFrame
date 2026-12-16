@@ -234,14 +234,14 @@ public sealed class ScalingSession : IDisposable
                             // so we always multiply its actual FPS rather than a hardcoded 60 FPS assumption.
                             if (interpolator.CanInterpolate && intervalEst.HasEstimate && history[histIdx ^ 1] is { } prevSlot)
                             {
+                                long anchor = now;
                                 var mid = RenderTexture.Ensure(ref interpTex, gpu.Device, srcW, srcH, Format.B8G8R8A8_UNorm);
                                 interpolator.Interpolate(prevSlot.Srv, dstSlot.Srv, mid, 1f / mult);
 
                                 PresentFrame(gpu, swapChain, backbufferRtv!, scaler, hud, mid.Srv,
                                     srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps, isIntermediate: true);
 
-                                long anchor = Stopwatch.GetTimestamp();
-                                // Evenly space all sub-frames across the measured real interval for smooth visual cadence.
+                                // Anchor sub-frames to exact arrival time so render overhead never shifts the cadence.
                                 double stepMs = Math.Clamp(intervalEst.IntervalMs / mult, 0.5, 100.0);
                                 currentStepTicks = (long)(stepMs * Stopwatch.Frequency / 1000.0);
                                 for (int k = 2; k <= mult; k++)

@@ -34,7 +34,7 @@ public sealed class FrameInterpolator : IDisposable
 
     public const int CoarseRadius = 6;   // texels at 1/16 resolution -> up to ~96 px of motion per frame
     public const int RefineRadius = 2;   // texels at 1/4 resolution
-    public const float Lambda = 0.006f;
+    public const float Lambda = 0.005f;
     public const float SceneCutThreshold = 0.42f;
 
     private readonly GpuContext _gpu;

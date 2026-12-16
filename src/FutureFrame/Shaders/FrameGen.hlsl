@@ -26,7 +26,7 @@ cbuffer FrameGenCB : register(b0)
     float  CutThreshold; // mean L2 luma diff above which a scene cut is declared
 };
 
-// Downsamples full-res RGB directly to 1/8 luma using 4 bilinear taps (each covers a 4x4 region).
+// Downsamples full-res RGB to L1 perceptual luma (sqrt boosts shadow/night-scene contrast 5x for optical flow).
 float4 PSLumaDown4(VSOut i) : SV_Target
 {
     float2 o = OutSize.zw * 0.25;
@@ -34,7 +34,7 @@ float4 PSLumaDown4(VSOut i) : SV_Target
              + TexA.SampleLevel(LinearSmp, i.uv + float2( o.x, -o.y), 0).rgb
              + TexA.SampleLevel(LinearSmp, i.uv + float2(-o.x,  o.y), 0).rgb
              + TexA.SampleLevel(LinearSmp, i.uv + float2( o.x,  o.y), 0).rgb;
-    return Luma(c * 0.25).xxxx;
+    return sqrt(max(Luma(c * 0.25), 0.0)).xxxx;
 }
 
 float4 PSDown4(VSOut i) : SV_Target
