@@ -22,6 +22,7 @@ public class GpuPipelineTests
     [InlineData("FrameGen.hlsl", "PSFlowCoarse", "ps_5_0")]
     [InlineData("FrameGen.hlsl", "PSFlowRefine", "ps_5_0")]
     [InlineData("FrameGen.hlsl", "PSInterpolate", "ps_5_0")]
+    [InlineData("Nis.hlsl", "NisMain", "cs_5_0")]
     public void AllShaders_CompileWithoutErrors(string file, string entry, string profile)
     {
         byte[] bytecode = ShaderCompiler.Compile(file, entry, profile);
@@ -37,6 +38,9 @@ public class GpuPipelineTests
     [InlineData(ScalingType.Bicubic, 0.5)]
     [InlineData(ScalingType.Fsr, 0.0)]
     [InlineData(ScalingType.Fsr, 0.7)]
+    [InlineData(ScalingType.Nis, 0.0)]
+    [InlineData(ScalingType.Nis, 0.5)]
+    [InlineData(ScalingType.Nis, 1.0)]
     public void Scaler_RendersEveryAlgorithm_OnWarpDevice(ScalingType type, double sharpness)
     {
         using var gpu = GpuContext.Create(useWarp: true);
@@ -68,6 +72,36 @@ public class GpuPipelineTests
         Assert.InRange(pixels[centerIdx + 1], 150, 170); // G
         Assert.InRange(pixels[centerIdx + 2], 30, 50);   // R
     }
+
+    [Theory]
+    [InlineData(48, 36, 96, 72)]   // exactly 2x: native NIS path
+    [InlineData(16, 12, 64, 48)]   // 4x: unsupported by NIS, falls back to FSR
+    public void Nis_PreservesStepEdge_AndFallsBackBeyond2x(int srcW, int srcH, int outW, int outH)
+    {
+        using var gpu = GpuContext.Create(useWarp: true);
+        using var scaler = new Scaler(gpu);
+
+        using var src = CreateTextureWithPixels(gpu, srcW, srcH, (x, _) =>
+            x < srcW / 2 ? ((byte)40, (byte)40, (byte)40, (byte)255) : ((byte)220, (byte)220, (byte)220, (byte)255));
+        using var dst = new RenderTexture(gpu.Device, outW, outH, Format.B8G8R8A8_UNorm);
+
+        scaler.Render(src.Srv, srcW, srcH, dst.Rtv, new PixelRect(0, 0, outW, outH),
+            new RenderSettings { ScalingType = ScalingType.Nis, Sharpness = 0.5 });
+
+        byte[] px = ReadbackBgra(gpu, dst.Texture, outW, outH);
+        int row = outH / 2;
+        int left = px[(row * outW + 2) * 4], right = px[(row * outW + outW - 3) * 4];
+        Assert.InRange(left, 30, 50);
+        Assert.InRange(right, 210, 230);
+    }
+
+    [Theory]
+    [InlineData(1280, 720, 1920, 1080, true)]
+    [InlineData(960, 540, 1920, 1080, true)]
+    [InlineData(800, 450, 1920, 1080, false)]
+    [InlineData(1920, 1080, 1280, 720, false)]
+    public void Nis_ScaleRangeCheck(int sw, int sh, int dw, int dh, bool supported)
+        => Assert.Equal(supported, NisResources.IsScaleSupported(sw, sh, dw, dh));
 
     [Fact]
     public void FrameInterpolator_TracksHorizontalMotionToMidpoint()

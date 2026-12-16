@@ -15,6 +15,8 @@ public enum ScalingType
     Bicubic,
     /// <summary>AMD FidelityFX Super Resolution 1.0 (EASU) - edge-adaptive spatial upscaler.</summary>
     Fsr,
+    /// <summary>NVIDIA Image Scaling 1.0.3 (directional 6-tap scaler + adaptive sharpening). Supports up to 2x; larger factors fall back to FSR.</summary>
+    Nis,
 }
 
 /// <summary>How the output rectangle is sized on the screen.</summary>

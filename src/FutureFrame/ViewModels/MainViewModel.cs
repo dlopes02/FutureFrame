@@ -46,6 +46,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public IReadOnlyList<OptionItem<ScalingType>> ScalingTypes { get; } =
     [
         new(ScalingType.Fsr, "AMD FSR 1.0 (EASU + RCAS)", "Upscaling espacial adaptativo a arestas com nitidez RCAS"),
+        new(ScalingType.Nis, "NVIDIA Image Scaling (NIS)", "Upscaler direcional de 6 taps com nitidez adaptativa (até 2×; acima disso usa FSR)"),
         new(ScalingType.Bicubic, "Bicubic (Catmull-Rom)", "Interpolação suave de 9 amostras com boa definição"),
         new(ScalingType.Bilinear, "Bilinear", "Filtragem linear rápida e leve"),
         new(ScalingType.Integer, "Integer (Pixel-Perfect)", "Múltiplo inteiro exato — ideal para pixel art e retro"),
@@ -145,7 +146,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public bool IsCustomScaleMode => ScaleMode == ScaleMode.Custom && ScalingType != ScalingType.Off;
 
-    public bool IsSharpnessApplicable => ScalingType is ScalingType.Fsr or ScalingType.Bicubic or ScalingType.Bilinear;
+    public bool IsSharpnessApplicable => ScalingType is ScalingType.Fsr or ScalingType.Nis or ScalingType.Bicubic or ScalingType.Bilinear;
 
     public double CustomFactor
     {

@@ -17,6 +17,7 @@ namespace FutureFrame.Rendering;
 public sealed class GpuContext : IDisposable
 {
     private readonly ConcurrentDictionary<string, ID3D11PixelShader> _pixelShaders = new();
+    private readonly ConcurrentDictionary<string, ID3D11ComputeShader> _computeShaders = new();
     private readonly ID3D11Buffer _constants;
     private const int ConstantBufferSize = 256;
 
@@ -63,6 +64,12 @@ public sealed class GpuContext : IDisposable
             Device.CreatePixelShader(ShaderCompiler.Compile(file, entry, "ps_5_0")));
     }
 
+    public ID3D11ComputeShader GetComputeShader(string file, string entry)
+    {
+        return _computeShaders.GetOrAdd(file + "|" + entry, _ =>
+            Device.CreateComputeShader(ShaderCompiler.Compile(file, entry, "cs_5_0")));
+    }
+
     /// <summary>
     /// Runs one fullscreen pixel shader pass into <paramref name="target"/> restricted to <paramref name="viewport"/>.
     /// </summary>
@@ -101,6 +108,8 @@ public sealed class GpuContext : IDisposable
         Context.Flush();
         foreach (var ps in _pixelShaders.Values) ps.Dispose();
         _pixelShaders.Clear();
+        foreach (var cs in _computeShaders.Values) cs.Dispose();
+        _computeShaders.Clear();
         _constants.Dispose();
         FullscreenVS.Dispose();
         PointSampler.Dispose();

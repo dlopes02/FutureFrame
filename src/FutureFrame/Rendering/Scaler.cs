@@ -35,6 +35,7 @@ public sealed class Scaler : IDisposable
 
     private readonly GpuContext _gpu;
     private RenderTexture? _intermediate;
+    private NisResources? _nis;
 
     public const Format IntermediateFormat = Format.B8G8R8A8_UNorm;
 
@@ -63,7 +64,21 @@ public sealed class Scaler : IDisposable
         var scaleCb = new ScaleConstants { SrcSize = new Vector4(srcW, srcH, 1f / srcW, 1f / srcH) };
         bool sharpen = settings.Sharpness > 0.001;
 
-        switch (settings.ScalingType)
+        var type = settings.ScalingType;
+        if (type == ScalingType.Nis)
+        {
+            if (NisResources.IsScaleSupported(srcW, srcH, dest.Width, dest.Height))
+            {
+                _nis ??= new NisResources(_gpu);
+                _nis.Render(src, srcW, srcH, dest, settings.Sharpness, out var nisOut);
+                var copyCb = new ScaleConstants { SrcSize = new Vector4(dest.Width, dest.Height, 1f / dest.Width, 1f / dest.Height) };
+                _gpu.Draw(_gpu.GetPixelShader("Scale.hlsl", "PSPoint"), target, destViewport, copyCb, nisOut);
+                return;
+            }
+            type = ScalingType.Fsr; // NIS only supports up to 2x (and no downscaling)
+        }
+
+        switch (type)
         {
             case ScalingType.Off:
             case ScalingType.Nearest:
@@ -74,7 +89,7 @@ public sealed class Scaler : IDisposable
             case ScalingType.Bilinear:
             case ScalingType.Bicubic:
             {
-                string entry = settings.ScalingType == ScalingType.Bilinear ? "PSBilinear" : "PSBicubic";
+                string entry = type == ScalingType.Bilinear ? "PSBilinear" : "PSBicubic";
                 var ps = _gpu.GetPixelShader("Scale.hlsl", entry);
                 if (!sharpen)
                 {
@@ -130,6 +145,8 @@ public sealed class Scaler : IDisposable
 
     public void Dispose()
     {
+        _nis?.Dispose();
+        _nis = null;
         _intermediate?.Dispose();
         _intermediate = null;
     }

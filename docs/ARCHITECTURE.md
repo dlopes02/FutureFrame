@@ -12,7 +12,7 @@ flowchart LR
     FG -- "Sim (t = 0.5)" --> Pyr["Pirâmides de Luminância\n(1/4 e 1/16 R16_Float)"]
     Pyr --> Flow["Optical Flow Simétrico\n(Coarse L2 -> Refine L1)"]
     Flow --> Warp["Interpolação Compensada\n+ Fallback Anti-Oclusão"]
-    Warp --> Scale["Scaler GPU\n(FSR 1.0 / Bicubic / Bilinear / Integer / Nearest)"]
+    Warp --> Scale["Scaler GPU\n(FSR 1.0 / NIS / Bicubic / Bilinear / Integer / Nearest)"]
     FG -- "Não / Frame Real" --> Scale
     Scale --> RCAS["Nitidez AMD RCAS\n(Opcional 0–100%)"]
     RCAS --> HUD["HUD Direct2D / DirectWrite\n(FPS & Escala)"]

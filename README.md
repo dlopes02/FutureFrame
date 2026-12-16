@@ -12,7 +12,8 @@ Inspirado no *Lossless Scaling*, o **FutureFrame** permite correr jogos ou aplic
   - Recorte automático da área cliente (remove barra de título e bordas da janela).
   - Desativação automática da borda amarela de captura no Windows 11.
   - Exclusão de captura no *overlay* (`WDA_EXCLUDEFROMCAPTURE`) — zero efeito de espelho infinito.
-- **6 Modos de Escalonamento em GPU (HLSL Shader Model 5.0)**:
+- **7 Modos de Escalonamento em GPU (HLSL Shader Model 5.0)**:
+  - **NVIDIA Image Scaling (NIS)** — *upscaler* direcional de 6 taps + nitidez adaptativa (compute shader oficial da NVIDIA, MIT). Funciona em qualquer GPU; suporta até 2× (acima disso usa FSR automaticamente).
   - **AMD FSR 1.0 (EASU + RCAS)** — *upscaling* espacial adaptativo a arestas + filtro de nitidez *Robust Contrast-Adaptive Sharpening* com anti-*ringing*.
   - **Bicubic (Catmull-Rom)** — interpolação bicúbica otimizada de 9 amostras bilineares + RCAS opcional.
   - **Bilinear** — filtragem linear rápida + RCAS opcional.
@@ -95,4 +96,6 @@ Consulta [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) para detalhes sobre o pipe
 
 ## Licença
 
-Distribuído sob a licença [MIT](LICENSE). Consulta também [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) para os avisos de direitos de autor do AMD FidelityFX Super Resolution 1.0 e Vortice.Windows.
+Distribuído sob a licença [MIT](LICENSE). Consulta também [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) para os avisos de direitos de autor do AMD FidelityFX Super Resolution 1.0, NVIDIA Image Scaling e Vortice.Windows.
+
+> **Nota sobre DLSS:** o DLSS (tal como o DLSS Frame Generation e o FSR 3/4) precisa de vetores de movimento e profundidade fornecidos pelo próprio jogo, por isso não pode ser aplicado a uma janela arbitrária. O NIS é a alternativa da NVIDIA que funciona em qualquer janela.
