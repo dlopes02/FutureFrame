@@ -15,6 +15,12 @@ float4 PSPoint(VSOut i) : SV_Target
     return float4(Src.SampleLevel(PointSmp, i.uv, 0).rgb, 1.0);
 }
 
+// Preserves premultiplied alpha for compositing cached Direct2D HUD textures in pure D3D11.
+float4 PSHudOverlay(VSOut i) : SV_Target
+{
+    return Src.SampleLevel(PointSmp, i.uv, 0);
+}
+
 float4 PSBilinear(VSOut i) : SV_Target
 {
     return float4(Src.SampleLevel(LinearSmp, i.uv, 0).rgb, 1.0);

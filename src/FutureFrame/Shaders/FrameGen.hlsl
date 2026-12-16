@@ -144,11 +144,24 @@ float4 PSFlowRefine(VSOut i) : SV_Target
         }
     }
 
-    // Step 1: local 5x5 search at +-2 L1 texels
-    float2 c1 = best;
-    [loop] for (int dy = -2; dy <= 2; dy++)
+    // Step 1: fast 2-stage diamond search (4 axial taps at +-2 + 8 neighbours at +-1 = 12 checks instead of 24)
+    float2 c0 = best;
+    float2 ring2[4] = { float2(2, 0), float2(-2, 0), float2(0, 2), float2(0, -2) };
+    [loop] for (int r = 0; r < 4; r++)
     {
-        [loop] for (int dx = -2; dx <= 2; dx++)
+        float2 d = c0 + ring2[r] * InSize.zw;
+        float cost = PatchCost3x3(i.uv, d, a0, b0, 1.5) + Lambda * length(d * InSize.xy) * 0.25;
+        if (cost < bestCost)
+        {
+            bestCost = cost;
+            best = d;
+        }
+    }
+
+    float2 c1 = best;
+    [loop] for (int dy = -1; dy <= 1; dy++)
+    {
+        [loop] for (int dx = -1; dx <= 1; dx++)
         {
             if (dx == 0 && dy == 0) continue;
             float2 d = c1 + float2(dx, dy) * InSize.zw;

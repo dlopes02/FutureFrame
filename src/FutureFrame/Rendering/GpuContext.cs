@@ -25,6 +25,7 @@ public sealed class GpuContext : IDisposable
     public ID3D11DeviceContext Context { get; }
     public ID3D11SamplerState PointSampler { get; }
     public ID3D11SamplerState LinearSampler { get; }
+    public ID3D11BlendState PremulAlphaBlend { get; }
     public ID3D11VertexShader FullscreenVS { get; }
     public bool IsWarp { get; }
 
@@ -36,6 +37,7 @@ public sealed class GpuContext : IDisposable
 
         PointSampler = device.CreateSamplerState(SamplerDescription.PointClamp);
         LinearSampler = device.CreateSamplerState(SamplerDescription.LinearClamp);
+        PremulAlphaBlend = device.CreateBlendState(BlendDescription.AlphaBlend);
 
         var vsCode = ShaderCompiler.Compile("Common.hlsl", "VSMain", "vs_5_0");
         FullscreenVS = device.CreateVertexShader(vsCode);
@@ -75,6 +77,10 @@ public sealed class GpuContext : IDisposable
     /// </summary>
     public unsafe void Draw<T>(ID3D11PixelShader ps, ID3D11RenderTargetView target, Viewport viewport, in T constants,
         params ID3D11ShaderResourceView?[] inputs) where T : unmanaged
+        => Draw(ps, target, viewport, constants, alphaBlend: false, inputs);
+
+    public unsafe void Draw<T>(ID3D11PixelShader ps, ID3D11RenderTargetView target, Viewport viewport, in T constants,
+        bool alphaBlend, params ID3D11ShaderResourceView?[] inputs) where T : unmanaged
     {
         if (sizeof(T) > ConstantBufferSize) throw new ArgumentException("Constant buffer too large.");
 
@@ -86,6 +92,7 @@ public sealed class GpuContext : IDisposable
         // Unbind everything first so a texture used as an input in the previous pass can be a target now.
         ctx.PSSetShaderResources(0, new ID3D11ShaderResourceView[4]);
         ctx.OMSetRenderTargets(target);
+        ctx.OMSetBlendState(alphaBlend ? PremulAlphaBlend : null);
         ctx.RSSetViewport(viewport);
         ctx.IASetInputLayout(null);
         ctx.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
@@ -98,6 +105,7 @@ public sealed class GpuContext : IDisposable
             ctx.PSSetShaderResource((uint)i, inputs[i]!);
         ctx.Draw(3, 0);
 
+        if (alphaBlend) ctx.OMSetBlendState(null);
         ctx.PSSetShaderResources(0, new ID3D11ShaderResourceView[4]);
         ctx.OMSetRenderTargets((ID3D11RenderTargetView?)null!);
     }
@@ -112,6 +120,7 @@ public sealed class GpuContext : IDisposable
         _computeShaders.Clear();
         _constants.Dispose();
         FullscreenVS.Dispose();
+        PremulAlphaBlend.Dispose();
         PointSampler.Dispose();
         LinearSampler.Dispose();
         Context.Dispose();

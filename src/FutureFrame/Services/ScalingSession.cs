@@ -60,6 +60,7 @@ public sealed class ScalingSession : IDisposable
         Native.timeBeginPeriod(1);
 
         OverlayWindow? overlay = null;
+        DirectCompositionHost? dcomp = null;
         GpuContext? gpu = null;
         IDXGISwapChain1? swapChain = null;
         ID3D11RenderTargetView? backbufferRtv = null;
@@ -82,29 +83,58 @@ public sealed class ScalingSession : IDisposable
             if (monRect.Width <= 0 || monRect.Height <= 0)
                 throw new InvalidOperationException("Não foi possível determinar o monitor de destino.");
 
-            overlay = new OverlayWindow(monRect);
             gpu = GpuContext.Create(useWarp: false);
 
             bool allowTearing = CheckTearingSupport(gpu.Device, out var dxgiFactory);
             const uint SwapBufferCount = 3;
+            bool usingDcomp = false;
             using (dxgiFactory)
             {
-                var scDesc = new SwapChainDescription1
+                try
                 {
-                    Width = (uint)monRect.Width,
-                    Height = (uint)monRect.Height,
-                    Format = Format.B8G8R8A8_UNorm,
-                    Stereo = false,
-                    SampleDescription = new SampleDescription(1, 0),
-                    BufferUsage = Usage.RenderTargetOutput,
-                    BufferCount = SwapBufferCount,
-                    Scaling = Scaling.Stretch,
-                    SwapEffect = SwapEffect.FlipDiscard,
-                    AlphaMode = AlphaMode.Ignore,
-                    Flags = allowTearing ? SwapChainFlags.AllowTearing : SwapChainFlags.None,
-                };
-                swapChain = dxgiFactory.CreateSwapChainForHwnd(gpu.Device, overlay.Hwnd, scDesc);
-                dxgiFactory.MakeWindowAssociation(overlay.Hwnd, WindowAssociationFlags.IgnoreAltEnter);
+                    overlay = new OverlayWindow(monRect, useDirectComposition: true);
+                    var compDesc = new SwapChainDescription1
+                    {
+                        Width = (uint)monRect.Width,
+                        Height = (uint)monRect.Height,
+                        Format = Format.B8G8R8A8_UNorm,
+                        Stereo = false,
+                        SampleDescription = new SampleDescription(1, 0),
+                        BufferUsage = Usage.RenderTargetOutput,
+                        BufferCount = SwapBufferCount,
+                        Scaling = Scaling.Stretch,
+                        SwapEffect = SwapEffect.FlipDiscard,
+                        AlphaMode = AlphaMode.Premultiplied,
+                        Flags = SwapChainFlags.None,
+                    };
+                    swapChain = dxgiFactory.CreateSwapChainForComposition(gpu.Device, compDesc);
+                    dcomp = DirectCompositionHost.Create(gpu.Device, overlay.Hwnd, swapChain);
+                    usingDcomp = true;
+                }
+                catch
+                {
+                    dcomp?.Dispose(); dcomp = null;
+                    swapChain?.Dispose(); swapChain = null;
+                    overlay?.Dispose(); overlay = null;
+
+                    overlay = new OverlayWindow(monRect, useDirectComposition: false);
+                    var scDesc = new SwapChainDescription1
+                    {
+                        Width = (uint)monRect.Width,
+                        Height = (uint)monRect.Height,
+                        Format = Format.B8G8R8A8_UNorm,
+                        Stereo = false,
+                        SampleDescription = new SampleDescription(1, 0),
+                        BufferUsage = Usage.RenderTargetOutput,
+                        BufferCount = SwapBufferCount,
+                        Scaling = Scaling.Stretch,
+                        SwapEffect = SwapEffect.FlipDiscard,
+                        AlphaMode = AlphaMode.Ignore,
+                        Flags = allowTearing ? SwapChainFlags.AllowTearing : SwapChainFlags.None,
+                    };
+                    swapChain = dxgiFactory.CreateSwapChainForHwnd(gpu.Device, overlay.Hwnd, scDesc);
+                    dxgiFactory.MakeWindowAssociation(overlay.Hwnd, WindowAssociationFlags.IgnoreAltEnter);
+                }
             }
 
             if (swapChain.QueryInterfaceOrNull<IDXGISwapChain2>() is { } sc2)
@@ -121,7 +151,7 @@ public sealed class ScalingSession : IDisposable
 
             int outW = monRect.Width;
             int outH = monRect.Height;
-            RebindBackbuffer(gpu.Device, swapChain, hud, ref backbufferRtv);
+            RebindBackbuffer(gpu.Device, swapChain, ref backbufferRtv);
 
             var curSettings = _settings;
             ApplyCursorPolicy(curSettings);
@@ -190,7 +220,7 @@ public sealed class ScalingSession : IDisposable
                 }
                 else
                 {
-                    WaitHandle.WaitAny(waitHandles, 16);
+                    WaitHandle.WaitAny(waitHandles, 100);
                 }
 
                 if (_cts.IsCancellationRequested)
@@ -237,7 +267,7 @@ public sealed class ScalingSession : IDisposable
                                 interpolator.Interpolate(prevSlot.Srv, dstSlot.Srv, mid, 1f / mult);
 
                                 PresentFrame(gpu, swapChain, backbufferRtv!, scaler, hud, mid.Srv,
-                                    srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps, isIntermediate: true);
+                                    srcW, srcH, outW, outH, curSettings, hudText, allowTearing && !usingDcomp, outFps, isIntermediate: true);
 
                                 long anchor = Stopwatch.GetTimestamp();
                                 double stepMs = Math.Clamp(intervalEst.IntervalMs / mult, 0.8, 100.0);
@@ -248,13 +278,13 @@ public sealed class ScalingSession : IDisposable
                             else
                             {
                                 PresentFrame(gpu, swapChain, backbufferRtv!, scaler, hud, dstSlot.Srv,
-                                    srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps, isIntermediate: false);
+                                    srcW, srcH, outW, outH, curSettings, hudText, allowTearing && !usingDcomp, outFps, isIntermediate: false);
                             }
                         }
                         else
                         {
                             PresentFrame(gpu, swapChain, backbufferRtv!, scaler, hud, dstSlot.Srv,
-                                srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps, isIntermediate: false);
+                                srcW, srcH, outW, outH, curSettings, hudText, allowTearing && !usingDcomp, outFps, isIntermediate: false);
                         }
                     }
                 }
@@ -272,12 +302,12 @@ public sealed class ScalingSession : IDisposable
                         var mid = RenderTexture.Ensure(ref interpTex, gpu.Device, srcW, srcH, Format.B8G8R8A8_UNorm);
                         interpolator.Interpolate(prevSlot.Srv, curSlot.Srv, mid, t);
                         PresentFrame(gpu, swapChain, backbufferRtv!, scaler, hud, mid.Srv,
-                            srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps, isIntermediate: true);
+                            srcW, srcH, outW, outH, curSettings, hudText, allowTearing && !usingDcomp, outFps, isIntermediate: true);
                     }
                     else
                     {
                         PresentFrame(gpu, swapChain, backbufferRtv!, scaler, hud, curSlot.Srv,
-                            srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps, isIntermediate: false);
+                            srcW, srcH, outW, outH, curSettings, hudText, allowTearing && !usingDcomp, outFps, isIntermediate: false);
                     }
                 }
 
@@ -298,12 +328,12 @@ public sealed class ScalingSession : IDisposable
                         {
                             outW = newMon.Width;
                             outH = newMon.Height;
-                            hud.ReleaseTarget();
                             backbufferRtv?.Dispose();
                             backbufferRtv = null;
                             swapChain.ResizeBuffers(SwapBufferCount, (uint)outW, (uint)outH, Format.B8G8R8A8_UNorm,
-                                allowTearing ? SwapChainFlags.AllowTearing : SwapChainFlags.None);
-                            RebindBackbuffer(gpu.Device, swapChain, hud, ref backbufferRtv);
+                                (!usingDcomp && allowTearing) ? SwapChainFlags.AllowTearing : SwapChainFlags.None);
+                            RebindBackbuffer(gpu.Device, swapChain, ref backbufferRtv);
+                            dcomp?.Commit();
                         }
                     }
 
@@ -344,6 +374,7 @@ public sealed class ScalingSession : IDisposable
             scaler?.Dispose();
             hud?.Dispose();
             backbufferRtv?.Dispose();
+            dcomp?.Dispose();
             swapChain?.Dispose();
             gpu?.Dispose();
             overlay?.Dispose();
@@ -395,7 +426,7 @@ public sealed class ScalingSession : IDisposable
         scaler.Render(srcSrv, srcW, srcH, backbufferRtv, dest, settings);
 
         if (settings.ShowFps)
-            hud.Draw(hudText, settings.HudPosition, outW, outH);
+            hud.Draw(gpu, backbufferRtv, hudText, settings.HudPosition, outW, outH);
 
         // Never block intermediate generated sub-frames on VBlank, otherwise VSync throttles capture to MonitorHz / multiplier.
         bool useVSync = settings.VSync && !isIntermediate;
@@ -408,14 +439,11 @@ public sealed class ScalingSession : IDisposable
     private static void RebindBackbuffer(
         ID3D11Device device,
         IDXGISwapChain1 swapChain,
-        HudRenderer hud,
         ref ID3D11RenderTargetView? rtv)
     {
         rtv?.Dispose();
         using var backTex = swapChain.GetBuffer<ID3D11Texture2D>(0);
         rtv = device.CreateRenderTargetView(backTex);
-        using var surface = swapChain.GetBuffer<IDXGISurface>(0);
-        hud.AttachBackbuffer(surface);
     }
 
     private static bool CheckTearingSupport(ID3D11Device device, out IDXGIFactory2 factory)

@@ -50,12 +50,8 @@ public class IntegrationPipelineTests
         gpu.Context.ClearRenderTargetView(output.Rtv, new Color4(0, 0, 0, 1));
         scaler.Render(midFrame.Srv, srcW, srcH, output.Rtv, dest, settings);
 
-        // 3. Draw Direct2D HUD onto the same DXGI surface in BottomRight corner with frametime.
-        using (var surface = output.Texture.QueryInterface<IDXGISurface>())
-        {
-            hud.AttachBackbuffer(surface);
-            hud.Draw("60 → 120 FPS (8.3 ms) | FSR 2.00× | FG 2×", HudPosition.BottomRight, outW, outH);
-        }
+        // 3. Composite cached Direct2D HUD onto the D3D11 output texture in BottomRight corner (pure D3D11 blend).
+        hud.Draw(gpu, output.Rtv, "60 → 120 FPS (8.3 ms) | FSR 2.00× | FG 2×", HudPosition.BottomRight, outW, outH);
 
         // 4. Verify letterbox bar at Y=0 is pure black, while scaled motion midpoint (X=22*2+8=52, Y=4+18*2=40) is bright.
         byte[] pixels = Readback(gpu, output.Texture, outW, outH);

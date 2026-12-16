@@ -17,7 +17,7 @@ internal sealed class OverlayWindow : IDisposable
     public IntPtr Hwnd { get; private set; }
     public RECT Bounds { get; private set; }
 
-    public OverlayWindow(RECT monitorRect)
+    public OverlayWindow(RECT monitorRect, bool useDirectComposition = true)
     {
         Bounds = monitorRect;
         _hInstance = Native.GetModuleHandle(null);
@@ -39,7 +39,8 @@ internal sealed class OverlayWindow : IDisposable
                      | Native.WS_EX_TRANSPARENT
                      | Native.WS_EX_LAYERED
                      | Native.WS_EX_TOOLWINDOW
-                     | Native.WS_EX_NOACTIVATE;
+                     | Native.WS_EX_NOACTIVATE
+                     | (useDirectComposition ? Native.WS_EX_NOREDIRECTIONBITMAP : 0u);
 
         Hwnd = Native.CreateWindowEx(
             exStyle,
@@ -61,8 +62,10 @@ internal sealed class OverlayWindow : IDisposable
             throw new InvalidOperationException($"CreateWindowEx failed ({Marshal.GetLastWin32Error()}).");
         }
 
-        // Opaque visuals while preserving WS_EX_LAYERED | WS_EX_TRANSPARENT mouse pass-through.
-        Native.SetLayeredWindowAttributes(Hwnd, 0, 255, Native.LWA_ALPHA);
+        // Only use SetLayeredWindowAttributes on the legacy fallback path; with DirectComposition +
+        // WS_EX_NOREDIRECTIONBITMAP it is unnecessary and would disable Hardware Independent Flip.
+        if (!useDirectComposition)
+            Native.SetLayeredWindowAttributes(Hwnd, 0, 255, Native.LWA_ALPHA);
 
         // Prevent Windows.Graphics.Capture from seeing this overlay (avoids hall-of-mirrors feedback).
         Native.SetWindowDisplayAffinity(Hwnd, Native.WDA_EXCLUDEFROMCAPTURE);
