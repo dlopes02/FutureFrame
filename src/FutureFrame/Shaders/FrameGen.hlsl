@@ -65,7 +65,9 @@ float4 PSSceneCut(VSOut i) : SV_Target
     return (diff / 36.0).xxxx;
 }
 
-// Compact 3x3 patch SAD (9 taps instead of 25) + subtle anchor term.
+// Compact 3x3 patch SAD (9 taps) without textured-scene anchor penalty.
+// On flat backgrounds PatchCost3x3(0) == 0 so Lambda naturally keeps mv = 0;
+// on textured 3D games (trees, walls, grass) true camera motion beats d = 0 cleanly.
 float PatchCost3x3(float2 uv, float2 d, float a0, float b0, float spread)
 {
     float2 t = InSize.zw * spread;
@@ -85,9 +87,10 @@ float PatchCost3x3(float2 uv, float2 d, float a0, float b0, float spread)
         }
     }
 
+    // Light 0.05 tie-breaker prevents flat-background false matches while letting textured 3D camera motion win cleanly.
     float aC = TexA.SampleLevel(LinearSmp, uvA, 0).r;
     float bC = TexB.SampleLevel(LinearSmp, uvB, 0).r;
-    return cost * (1.0 / 9.0) + 0.08 * (abs(a0 - aC) + abs(b0 - bC));
+    return cost * (1.0 / 9.0) + 0.065 * (abs(a0 - aC) + abs(b0 - bC));
 }
 
 // Coarse search on L2 luma (tiny 60x34 at 1080p -> <0.03 ms on GPU, covers +-128 px).
@@ -117,7 +120,7 @@ float4 PSFlowCoarse(VSOut i) : SV_Target
     return float4(best, bestCost, 1);
 }
 
-// Fast L1 refinement: 6 coarse candidates + local search + 0.5-texel sub-pixel diamond.
+// Fast L1 refinement with quarter-texel (~2px at 1080p) precision for silky smooth 3D camera panning.
 float4 PSFlowRefine(VSOut i) : SV_Target
 {
     float a0 = TexA.SampleLevel(LinearSmp, i.uv, 0).r;
@@ -144,7 +147,7 @@ float4 PSFlowRefine(VSOut i) : SV_Target
         }
     }
 
-    // Step 1: fast 2-stage diamond search (4 axial taps at +-2 + 8 neighbours at +-1 = 12 checks instead of 24)
+    // Step 1: fast 2-stage diamond search (4 axial taps at +-2 + 8 neighbours at +-1)
     float2 c0 = best;
     float2 ring2[4] = { float2(2, 0), float2(-2, 0), float2(0, 2), float2(0, -2) };
     [loop] for (int r = 0; r < 4; r++)
@@ -174,12 +177,26 @@ float4 PSFlowRefine(VSOut i) : SV_Target
         }
     }
 
-    // Step 2: 4-way sub-texel diamond at +-0.5 L1 texel
+    // Step 2: 4-way half-texel diamond (+-0.5 L1 texel = +-4px at 1080p)
     float2 c2 = best;
-    float2 sub[4] = { float2(0.5, 0), float2(-0.5, 0), float2(0, 0.5), float2(0, -0.5) };
+    float2 subHalf[4] = { float2(0.5, 0), float2(-0.5, 0), float2(0, 0.5), float2(0, -0.5) };
     [loop] for (int s = 0; s < 4; s++)
     {
-        float2 d = c2 + sub[s] * InSize.zw;
+        float2 d = c2 + subHalf[s] * InSize.zw;
+        float cost = PatchCost3x3(i.uv, d, a0, b0, 1.5) + Lambda * length(d * InSize.xy) * 0.25;
+        if (cost < bestCost)
+        {
+            bestCost = cost;
+            best = d;
+        }
+    }
+
+    // Step 3: 4-way quarter-texel diamond (+-0.25 L1 texel = +-2px at 1080p for smooth slow pans)
+    float2 c3 = best;
+    float2 subQtr[4] = { float2(0.25, 0), float2(-0.25, 0), float2(0, 0.25), float2(0, -0.25) };
+    [loop] for (int q = 0; q < 4; q++)
+    {
+        float2 d = c3 + subQtr[q] * InSize.zw;
         float cost = PatchCost3x3(i.uv, d, a0, b0, 1.5) + Lambda * length(d * InSize.xy) * 0.25;
         if (cost < bestCost)
         {

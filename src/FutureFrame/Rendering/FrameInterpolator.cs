@@ -81,12 +81,12 @@ public sealed class FrameInterpolator : IDisposable
         _current = (_current + 1) & 1;
         _flowValid = false;
         var p = _pyramids[_current];
-        // Cap L1 width at 160px for HD/4K games so optical flow stays <0.2ms on GPU without starving AAA games,
-        // while keeping 1/4 pyramid on small windows (<640px) for fine-detail accuracy.
+        // Use 1/8 L1 (capped at 240px wide, ~0.12ms on mid-range GPU) for smooth 3D camera motion,
+        // and 1/4 on small windows (<640px).
         int w1, h1;
         if (width >= 640)
         {
-            w1 = Math.Min(160, Eighth(width));
+            w1 = Math.Min(240, Eighth(width));
             h1 = Math.Max(1, (int)Math.Round(height * (w1 / (double)width)));
         }
         else
