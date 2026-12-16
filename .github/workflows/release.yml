@@ -1,0 +1,36 @@
+name: Release
+
+# Ao criar uma tag (ex.: git tag v0.1.0 && git push --tags) gera um FutureFrame.exe
+# autonomo (nao precisa de .NET instalado) e publica-o em GitHub Releases.
+on:
+  push:
+    tags: [ 'v*' ]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Publish single-file exe
+        run: >
+          dotnet publish src/FutureFrame/FutureFrame.csproj -c Release -r win-x64
+          --self-contained true -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true -o dist
+
+      - name: Zip
+        run: Compress-Archive -Path dist\FutureFrame.exe -DestinationPath FutureFrame-win-x64.zip
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: FutureFrame-win-x64.zip
+          generate_release_notes: true

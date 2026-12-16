@@ -4,6 +4,8 @@
 [Ll]og/
 [Ll]ogs/
 publish/
+publish-standalone/
+dist/
 artifacts/
 TestResults/
 

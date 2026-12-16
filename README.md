@@ -43,6 +43,15 @@ Inspirado no *Lossless Scaling*, o **FutureFrame** permite correr jogos ou aplic
 
 ## Como Usar
 
+### Abrir a aplicação (3 formas, da mais fácil à mais técnica)
+
+1. **Descarregar o `.exe`** — em [Releases](https://github.com/dlopes02/FutureFrame/releases) descarrega `FutureFrame-win-x64.zip`, extrai e abre `FutureFrame.exe` (autónomo, não precisa de .NET instalado).
+2. **Duplo clique em [`Iniciar FutureFrame.bat`](Iniciar%20FutureFrame.bat)** — na primeira vez compila sozinho (precisa do .NET 10 SDK) e depois abre logo.
+   Opcional: corre `Criar atalho no Ambiente de Trabalho.ps1` (botão direito → *Executar com o PowerShell*) para teres um atalho **FutureFrame** no Ambiente de Trabalho e no Menu Iniciar.
+3. **Linha de comandos:** `dotnet run --project src/FutureFrame -c Release`.
+
+### Utilização
+
 1. No teu jogo, escolhe o modo **Janela (*Windowed*)** e define uma resolução inferior à do teu monitor (por exemplo, `1280×720` num monitor `1920×1080`, ou `1920×1080` num monitor `2560×1440`).
 2. Abre o **FutureFrame** e escolhe:
    - **Algoritmo**: `AMD FSR 1.0` para jogos 3D modernos, ou `Integer (Pixel-Perfect)` para jogos 2D / *pixel art*.
