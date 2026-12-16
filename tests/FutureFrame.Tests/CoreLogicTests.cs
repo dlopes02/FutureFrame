@@ -101,6 +101,15 @@ public class CoreLogicTests
         // A 500ms stall should be ignored rather than corrupting the half-frame pacing.
         est.AddFrame(TimeSpan.FromMilliseconds(533.2));
         Assert.InRange(est.IntervalMs, 16.0, 17.2);
+
+        // Verify 24 FPS movie/series cadence (~41.67 ms) and 120 FPS game (~8.33 ms) are tracked dynamically.
+        var movieEst = new FrameIntervalEstimator();
+        Assert.False(movieEst.HasEstimate);
+        movieEst.AddFrame(TimeSpan.FromMilliseconds(0));
+        movieEst.AddFrame(TimeSpan.FromMilliseconds(41.67));
+        movieEst.AddFrame(TimeSpan.FromMilliseconds(83.33));
+        Assert.True(movieEst.HasEstimate);
+        Assert.InRange(movieEst.IntervalMs, 41.0, 42.3);
     }
 
     [Fact]

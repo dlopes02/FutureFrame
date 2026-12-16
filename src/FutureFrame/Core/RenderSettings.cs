@@ -73,7 +73,7 @@ public sealed record RenderSettings
     /// <summary>0 = no sharpening, 1 = maximum (RCAS / NIS).</summary>
     public double Sharpness { get; init; } = 0.5;
     public FrameGenMode FrameGen { get; init; } = FrameGenMode.Off;
-    public bool VSync { get; init; } = true;
+    public bool VSync { get; init; } = false;
     public bool ShowFps { get; init; } = true;
     public bool ShowFrametime { get; init; } = true;
     public HudPosition HudPosition { get; init; } = HudPosition.TopLeft;

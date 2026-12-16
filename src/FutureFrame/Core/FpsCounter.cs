@@ -40,15 +40,15 @@ public sealed class FpsCounter
 /// </summary>
 public sealed class FrameIntervalEstimator
 {
-    public const double MinIntervalMs = 2.0;
-    public const double MaxIntervalMs = 100.0;
+    public const double MinIntervalMs = 2.0;   // up to 500 FPS
+    public const double MaxIntervalMs = 200.0; // down to 5 FPS (covers 24fps movies, 25/30fps series, and any game)
     private readonly double _alpha;
     private TimeSpan? _last;
 
-    public double IntervalMs { get; private set; } = 16.667;
+    public double IntervalMs { get; private set; }
     public bool HasEstimate { get; private set; }
 
-    public FrameIntervalEstimator(double alpha = 0.15) => _alpha = alpha;
+    public FrameIntervalEstimator(double alpha = 0.25) => _alpha = alpha;
 
     public void AddFrame(TimeSpan timestamp)
     {
@@ -68,6 +68,6 @@ public sealed class FrameIntervalEstimator
     {
         _last = null;
         HasEstimate = false;
-        IntervalMs = 16.667;
+        IntervalMs = 0;
     }
 }

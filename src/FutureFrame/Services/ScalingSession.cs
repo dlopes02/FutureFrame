@@ -229,16 +229,18 @@ public sealed class ScalingSession : IDisposable
                         if (mult > 1)
                         {
                             interpolator.PushFrame(dstSlot.Srv, srcW, srcH);
-                            if (interpolator.CanInterpolate && history[histIdx ^ 1] is { } prevSlot)
+                            // Wait until we have measured the real live interval of the game/video (2 frames)
+                            // so we always multiply its actual FPS rather than a hardcoded 60 FPS assumption.
+                            if (interpolator.CanInterpolate && intervalEst.HasEstimate && history[histIdx ^ 1] is { } prevSlot)
                             {
                                 var mid = RenderTexture.Ensure(ref interpTex, gpu.Device, srcW, srcH, Format.B8G8R8A8_UNorm);
                                 interpolator.Interpolate(prevSlot.Srv, dstSlot.Srv, mid, 1f / mult);
 
                                 PresentFrame(gpu, swapChain, backbufferRtv!, scaler, hud, mid.Srv,
-                                    srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps);
+                                    srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps, isIntermediate: true);
 
                                 long anchor = Stopwatch.GetTimestamp();
-                                double stepMs = Math.Clamp(intervalEst.IntervalMs / mult, 1.5, 25.0);
+                                double stepMs = Math.Clamp(intervalEst.IntervalMs / mult, 0.8, 100.0);
                                 currentStepTicks = (long)(stepMs * Stopwatch.Frequency / 1000.0);
                                 for (int k = 2; k <= mult; k++)
                                     scheduledSteps.Enqueue((anchor + currentStepTicks * (k - 1), k / (float)mult));
@@ -246,13 +248,13 @@ public sealed class ScalingSession : IDisposable
                             else
                             {
                                 PresentFrame(gpu, swapChain, backbufferRtv!, scaler, hud, dstSlot.Srv,
-                                    srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps);
+                                    srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps, isIntermediate: false);
                             }
                         }
                         else
                         {
                             PresentFrame(gpu, swapChain, backbufferRtv!, scaler, hud, dstSlot.Srv,
-                                srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps);
+                                srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps, isIntermediate: false);
                         }
                     }
                 }
@@ -270,12 +272,12 @@ public sealed class ScalingSession : IDisposable
                         var mid = RenderTexture.Ensure(ref interpTex, gpu.Device, srcW, srcH, Format.B8G8R8A8_UNorm);
                         interpolator.Interpolate(prevSlot.Srv, curSlot.Srv, mid, t);
                         PresentFrame(gpu, swapChain, backbufferRtv!, scaler, hud, mid.Srv,
-                            srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps);
+                            srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps, isIntermediate: true);
                     }
                     else
                     {
                         PresentFrame(gpu, swapChain, backbufferRtv!, scaler, hud, curSlot.Srv,
-                            srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps);
+                            srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps, isIntermediate: false);
                     }
                 }
 
@@ -383,7 +385,8 @@ public sealed class ScalingSession : IDisposable
         RenderSettings settings,
         string hudText,
         bool allowTearing,
-        FpsCounter outFps)
+        FpsCounter outFps,
+        bool isIntermediate)
     {
         var dest = ScalingMath.ComputeDestRect(srcW, srcH, outW, outH,
             settings.ScalingType, settings.ScaleMode, settings.CustomFactor);
@@ -394,8 +397,10 @@ public sealed class ScalingSession : IDisposable
         if (settings.ShowFps)
             hud.Draw(hudText, settings.HudPosition, outW, outH);
 
-        uint sync = settings.VSync ? 1u : 0u;
-        var flags = (!settings.VSync && allowTearing) ? PresentFlags.AllowTearing : PresentFlags.None;
+        // Never block intermediate generated sub-frames on VBlank, otherwise VSync throttles capture to MonitorHz / multiplier.
+        bool useVSync = settings.VSync && !isIntermediate;
+        uint sync = useVSync ? 1u : 0u;
+        var flags = (!useVSync && allowTearing) ? PresentFlags.AllowTearing : PresentFlags.None;
         swapChain.Present(sync, flags);
         outFps.Tick(Stopwatch.GetTimestamp());
     }

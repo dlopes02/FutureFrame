@@ -15,7 +15,7 @@ namespace FutureFrame.Capture;
 public sealed class WindowCapture : IDisposable
 {
     private const DirectXPixelFormat PixelFormat = DirectXPixelFormat.B8G8R8A8UIntNormalized;
-    private const int BufferCount = 2;
+    private const int BufferCount = 3;
 
     private readonly IDirect3DDevice _device;
     private readonly GraphicsCaptureItem _item;
@@ -53,6 +53,7 @@ public sealed class WindowCapture : IDisposable
         _session = _pool.CreateCaptureSession(_item);
         SetCursorCapture(captureCursor);
         TryDisableBorder(_session);
+        TryUncapCaptureRate(_session);
         _session.StartCapture();
     }
 
@@ -77,6 +78,18 @@ public sealed class WindowCapture : IDisposable
             }
             catch { /* unpackaged apps are usually allowed anyway */ }
             session.IsBorderRequired = false;
+        }
+        catch { }
+    }
+
+    private static void TryUncapCaptureRate(GraphicsCaptureSession session)
+    {
+        // Windows 11 24H2+: ensure WGC delivers frames at the game/video's true refresh rate instead of throttling.
+        try
+        {
+            var prop = typeof(GraphicsCaptureSession).GetProperty("MinUpdateInterval");
+            if (prop != null && prop.CanWrite)
+                prop.SetValue(session, TimeSpan.Zero);
         }
         catch { }
     }
