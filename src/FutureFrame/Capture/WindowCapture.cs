@@ -41,7 +41,7 @@ public sealed class WindowCapture : IDisposable
         catch { return false; }
     }
 
-    public WindowCapture(ID3D11Device device, IntPtr hwnd, bool captureCursor, bool preferMonitorCapture = true)
+    public WindowCapture(ID3D11Device device, IntPtr hwnd, bool captureCursor, bool preferMonitorCapture = false)
     {
         Hwnd = hwnd;
         _device = CaptureInterop.CreateDirect3DDevice(device);
