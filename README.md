@@ -1,0 +1,89 @@
+# FutureFrame
+
+**Upscaling espacial em GPU (AMD FSR 1.0, Bicubic, Integer, Bilinear, Nearest) e Geração de Frames 2× (Optical Flow) em tempo real para qualquer janela no Windows.**
+
+Inspirado no *Lossless Scaling*, o **FutureFrame** permite correr jogos ou aplicações em modo janela numa resolução mais baixa (ex.: `1280×720` ou `1600×900`) e escalá-los em ecrã inteiro com nitidez adaptativa e interpolação de frames em Direct3D 11 — sem modificar ficheiros do jogo.
+
+---
+
+## Funcionalidades
+
+- **Captura de baixa latência (`Windows.Graphics.Capture`)**:
+  - Recorte automático da área cliente (remove barra de título e bordas da janela).
+  - Desativação automática da borda amarela de captura no Windows 11.
+  - Exclusão de captura no *overlay* (`WDA_EXCLUDEFROMCAPTURE`) — zero efeito de espelho infinito.
+- **6 Modos de Escalonamento em GPU (HLSL Shader Model 5.0)**:
+  - **AMD FSR 1.0 (EASU + RCAS)** — *upscaling* espacial adaptativo a arestas + filtro de nitidez *Robust Contrast-Adaptive Sharpening* com anti-*ringing*.
+  - **Bicubic (Catmull-Rom)** — interpolação bicúbica otimizada de 9 amostras bilineares + RCAS opcional.
+  - **Bilinear** — filtragem linear rápida + RCAS opcional.
+  - **Integer (Pixel-Perfect)** — múltiplo inteiro exato centrado, ideal para *pixel art*, jogos retro e emuladores.
+  - **Nearest Neighbour** — vizinho mais próximo com fator livre.
+  - **Desativado (1:1)** — apresenta a janela centrada na resolução nativa (útil para usar apenas geração de frames).
+- **Geração de Frames 2× (Experimental)**:
+  - *Optical Flow* hierárquico em GPU sobre pirâmides de luminância (`1/16` e `1/4`) com busca simétrica por blocos, regularização vetorial e *fallback* anti-oclusão.
+  - Cadência temporal automática (`FrameIntervalEstimator`) para duplicar a fluidez percebida (ex.: `60 → 120 FPS`).
+- **Overlay Click-Through & Controlo de Cursor**:
+  - Janela `DXGI FlipDiscard` *topmost* transparente a eventos de rato/teclado (`WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_NOACTIVATE`) com suporte a VRR/*tearing* quando VSync está desligado.
+  - HUD Direct2D/DirectWrite opcional com FPS de captura/saída, algoritmo e fator de escala.
+  - Opções para capturar cursor, confinar o cursor à área do jogo (*Clip Cursor*) e ocultar o cursor nativo com reposição automática garantida (`CursorGuard`).
+- **Interface WPF Escura & Atalho Global**:
+  - Modo de contagem decrescente automática (clica em **Escalar**, alterna para o jogo e o FutureFrame bloqueia na janela em foco) ou seleção direta de janela.
+  - Atalho global configurável (por omissão `Ctrl+Alt+S`) para iniciar/parar dentro do jogo.
+  - Alterações de algoritmo, nitidez, VSync e HUD aplicadas **em tempo real** sem reiniciar a sessão.
+
+---
+
+## Requisitos
+
+- **Sistema Operativo**: Windows 10 (versão 2004 / build 19041+) ou Windows 11 (x64) — *Windows 11 recomendado para captura sem borda amarela*.
+- **GPU**: Qualquer placa gráfica compatível com Direct3D 11 (`Feature Level 11_0+`).
+- **SDK para compilar**: [.NET 10 SDK](https://dotnet.microsoft.com/download) (ou superior, com *roll-forward* ativo).
+
+---
+
+## Como Usar
+
+1. No teu jogo, escolhe o modo **Janela (*Windowed*)** e define uma resolução inferior à do teu monitor (por exemplo, `1280×720` num monitor `1920×1080`, ou `1920×1080` num monitor `2560×1440`).
+2. Abre o **FutureFrame** e escolhe:
+   - **Algoritmo**: `AMD FSR 1.0` para jogos 3D modernos, ou `Integer (Pixel-Perfect)` para jogos 2D / *pixel art*.
+   - **Nitidez (RCAS)**: ajusta ao teu gosto (ex.: `50%`).
+   - **Geração de Frames**: `2× Optical Flow` se quiseres duplicar a taxa de frames, ou `Desativado` para latência mínima.
+3. Ativa o escalonamento de uma de duas formas:
+   - **Atalho Global (mais prático)**: entra no jogo e prime **`Ctrl+Alt+S`** para ativar (e volta a premir `Ctrl+Alt+S` para parar).
+   - **Contagem Decrescente**: clica em **Escalar em 5s** no FutureFrame e alterna (`Alt+Tab`) para a janela do jogo.
+
+---
+
+## Compilar, Testar e Publicar
+
+```powershell
+# Restaurar pacotes NuGet
+dotnet restore FutureFrame.slnx
+
+# Compilar em modo Release (win-x64)
+dotnet build FutureFrame.slnx -c Release
+
+# Executar os testes unitários, de GPU (D3D11 WARP) e de integração
+dotnet test FutureFrame.slnx -c Release
+
+# Gerar executável para distribuição na pasta ./publish
+dotnet publish src/FutureFrame/FutureFrame.csproj -c Release -r win-x64 --self-contained false -o publish
+```
+
+Para gerar um executável **autónomo (*self-contained*, ficheiro único)** que corre em qualquer PC Windows x64 mesmo sem o .NET instalado:
+
+```powershell
+dotnet publish src/FutureFrame/FutureFrame.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish-standalone
+```
+
+---
+
+## Arquitetura
+
+Consulta [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) para detalhes sobre o pipeline de shaders HLSL, a cadência temporal de geração de frames 2× e o modelo de *threading* Direct3D 11 / DXGI.
+
+---
+
+## Licença
+
+Distribuído sob a licença [MIT](LICENSE). Consulta também [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) para os avisos de direitos de autor do AMD FidelityFX Super Resolution 1.0 e Vortice.Windows.

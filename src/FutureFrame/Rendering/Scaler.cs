@@ -1,0 +1,136 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+using FutureFrame.Core;
+using Vortice.Direct3D11;
+using Vortice.DXGI;
+using Vortice.Mathematics;
+
+namespace FutureFrame.Rendering;
+
+/// <summary>Resizes a source texture into a destination rectangle of a render target.</summary>
+public sealed class Scaler : IDisposable
+{
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ScaleConstants
+    {
+        public Vector4 SrcSize;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FsrConstants
+    {
+        public Vector4 Con0;
+        public Vector2 DestOffset;
+        public float Sharpness;
+        public float Pad0;
+        public Int2 SrcMax;
+        public Int2 Pad1;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Int2(int x, int y)
+    {
+        public int X = x, Y = y;
+    }
+
+    private readonly GpuContext _gpu;
+    private RenderTexture? _intermediate;
+
+    public const Format IntermediateFormat = Format.B8G8R8A8_UNorm;
+
+    public Scaler(GpuContext gpu)
+    {
+        _gpu = gpu;
+    }
+
+    /// <summary>Converts the 0..1 UI slider to the RCAS attenuation constant (exp2(-stops)).</summary>
+    public static float SharpnessToRcas(double sharpness)
+    {
+        double stops = (1.0 - Math.Clamp(sharpness, 0, 1)) * 2.0;
+        return (float)Math.Pow(2.0, -stops);
+    }
+
+    /// <summary>
+    /// Draws <paramref name="src"/> (srcW x srcH) into <paramref name="dest"/> of <paramref name="target"/>.
+    /// The caller is responsible for clearing the area outside of <paramref name="dest"/>.
+    /// </summary>
+    public void Render(ID3D11ShaderResourceView src, int srcW, int srcH, ID3D11RenderTargetView target,
+        PixelRect dest, RenderSettings settings)
+    {
+        if (dest.IsEmpty || srcW <= 0 || srcH <= 0) return;
+
+        var destViewport = new Viewport(dest.X, dest.Y, dest.Width, dest.Height);
+        var scaleCb = new ScaleConstants { SrcSize = new Vector4(srcW, srcH, 1f / srcW, 1f / srcH) };
+        bool sharpen = settings.Sharpness > 0.001;
+
+        switch (settings.ScalingType)
+        {
+            case ScalingType.Off:
+            case ScalingType.Nearest:
+            case ScalingType.Integer:
+                _gpu.Draw(_gpu.GetPixelShader("Scale.hlsl", "PSPoint"), target, destViewport, scaleCb, src);
+                break;
+
+            case ScalingType.Bilinear:
+            case ScalingType.Bicubic:
+            {
+                string entry = settings.ScalingType == ScalingType.Bilinear ? "PSBilinear" : "PSBicubic";
+                var ps = _gpu.GetPixelShader("Scale.hlsl", entry);
+                if (!sharpen)
+                {
+                    _gpu.Draw(ps, target, destViewport, scaleCb, src);
+                }
+                else
+                {
+                    var mid = RenderTexture.Ensure(ref _intermediate, _gpu.Device, dest.Width, dest.Height, IntermediateFormat);
+                    _gpu.Draw(ps, mid.Rtv, new Viewport(0, 0, dest.Width, dest.Height), scaleCb, src);
+                    Rcas(mid, target, dest, settings.Sharpness);
+                }
+                break;
+            }
+
+            case ScalingType.Fsr:
+            {
+                var mid = RenderTexture.Ensure(ref _intermediate, _gpu.Device, dest.Width, dest.Height, IntermediateFormat);
+                float sx = (float)srcW / dest.Width, sy = (float)srcH / dest.Height;
+                var easuCb = new FsrConstants
+                {
+                    Con0 = new Vector4(sx, sy, 0.5f * sx - 0.5f, 0.5f * sy - 0.5f),
+                    DestOffset = Vector2.Zero,
+                    SrcMax = new Int2(srcW - 1, srcH - 1),
+                };
+                _gpu.Draw(_gpu.GetPixelShader("Fsr.hlsl", "PSEasu"), mid.Rtv,
+                    new Viewport(0, 0, dest.Width, dest.Height), easuCb, src);
+
+                if (sharpen)
+                {
+                    Rcas(mid, target, dest, settings.Sharpness);
+                }
+                else
+                {
+                    var copyCb = new ScaleConstants { SrcSize = new Vector4(mid.Width, mid.Height, 1f / mid.Width, 1f / mid.Height) };
+                    _gpu.Draw(_gpu.GetPixelShader("Scale.hlsl", "PSPoint"), target, destViewport, copyCb, mid.Srv);
+                }
+                break;
+            }
+        }
+    }
+
+    private void Rcas(RenderTexture input, ID3D11RenderTargetView target, PixelRect dest, double sharpness)
+    {
+        var cb = new FsrConstants
+        {
+            DestOffset = new Vector2(dest.X, dest.Y),
+            Sharpness = SharpnessToRcas(sharpness),
+            SrcMax = new Int2(input.Width - 1, input.Height - 1),
+        };
+        _gpu.Draw(_gpu.GetPixelShader("Fsr.hlsl", "PSRcas"), target,
+            new Viewport(dest.X, dest.Y, dest.Width, dest.Height), cb, input.Srv);
+    }
+
+    public void Dispose()
+    {
+        _intermediate?.Dispose();
+        _intermediate = null;
+    }
+}

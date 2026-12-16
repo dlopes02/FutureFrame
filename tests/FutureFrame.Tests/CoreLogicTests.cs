@@ -1,0 +1,105 @@
+using System.IO;
+using FutureFrame.Core;
+using Xunit;
+
+namespace FutureFrame.Tests;
+
+public class CoreLogicTests
+{
+    [Theory]
+    [InlineData("Ctrl+Alt+S", HotkeyModifiers.Ctrl | HotkeyModifiers.Alt, (uint)'S')]
+    [InlineData("Ctrl+Shift+F11", HotkeyModifiers.Ctrl | HotkeyModifiers.Shift, 0x7Au)]
+    [InlineData("Alt+Enter", HotkeyModifiers.Alt, 0x0Du)]
+    public void Hotkey_ParseAndFormat_RoundTrips(string text, HotkeyModifiers expectedMods, uint expectedVk)
+    {
+        Assert.True(Hotkey.TryParse(text, out var hk));
+        Assert.True(hk.IsValid);
+        Assert.Equal(expectedMods, hk.Modifiers);
+        Assert.Equal(expectedVk, hk.VirtualKey);
+        Assert.Equal(text, hk.ToString());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Ctrl+Alt")]
+    [InlineData("Ctrl+A+B")]
+    [InlineData("UnknownKey")]
+    public void Hotkey_RejectsInvalidInput(string invalid)
+    {
+        Assert.False(Hotkey.TryParse(invalid, out _));
+    }
+
+    [Fact]
+    public void SettingsStore_RoundTripsAndNormalizesCorruptValues()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "FutureFrameTests_" + Guid.NewGuid().ToString("N"));
+        string path = Path.Combine(dir, "settings.json");
+        try
+        {
+            var store = new SettingsStore(path);
+            var original = new AppSettings
+            {
+                Hotkey = "Ctrl+Shift+F9",
+                StartDelaySeconds = 3,
+                Render = new RenderSettings
+                {
+                    ScalingType = ScalingType.Fsr,
+                    ScaleMode = ScaleMode.Custom,
+                    CustomFactor = 99.0, // out of range -> clamped to 8.0
+                    Sharpness = -2.0,    // out of range -> clamped to 0.0
+                    FrameGen = FrameGenMode.X2,
+                    VSync = false,
+                },
+            };
+
+            store.Save(original);
+            var loaded = store.Load();
+
+            Assert.Equal("Ctrl+Shift+F9", loaded.Hotkey);
+            Assert.Equal(3, loaded.StartDelaySeconds);
+            Assert.Equal(ScalingType.Fsr, loaded.Render.ScalingType);
+            Assert.Equal(FrameGenMode.X2, loaded.Render.FrameGen);
+            Assert.Equal(ScalingMath.MaxCustomFactor, loaded.Render.CustomFactor);
+            Assert.Equal(0.0, loaded.Render.Sharpness);
+            Assert.False(loaded.Render.VSync);
+
+            // Corrupt file falls back cleanly to defaults without throwing.
+            File.WriteAllText(path, "{ broken json !!!");
+            var fallback = store.Load();
+            Assert.Equal(Hotkey.Default.ToString(), fallback.Hotkey);
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void FpsCounter_ComputesExpectedRate()
+    {
+        const long freq = 1_000_000; // 1 tick = 1 us
+        var fps = new FpsCounter(windowSeconds: 1.0, frequency: freq);
+
+        // 61 ticks spaced 16_666.67 us apart -> ~60 FPS
+        for (int i = 0; i <= 60; i++)
+            fps.Tick((long)(i * (freq / 60.0)));
+
+        double measured = fps.GetFps(freq);
+        Assert.InRange(measured, 59.5, 60.5);
+    }
+
+    [Fact]
+    public void FrameIntervalEstimator_IgnoresLongPauses()
+    {
+        var est = new FrameIntervalEstimator(alpha: 0.5);
+        est.AddFrame(TimeSpan.FromMilliseconds(0));
+        est.AddFrame(TimeSpan.FromMilliseconds(16.6));
+        est.AddFrame(TimeSpan.FromMilliseconds(33.2));
+        Assert.True(est.HasEstimate);
+        Assert.InRange(est.IntervalMs, 16.0, 17.2);
+
+        // A 500ms stall should be ignored rather than corrupting the half-frame pacing.
+        est.AddFrame(TimeSpan.FromMilliseconds(533.2));
+        Assert.InRange(est.IntervalMs, 16.0, 17.2);
+    }
+}
