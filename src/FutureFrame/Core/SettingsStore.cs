@@ -79,6 +79,7 @@ public sealed class AppSettings
             ScalingType = Enum.IsDefined(render.ScalingType) ? render.ScalingType : ScalingType.Fsr,
             ScaleMode = Enum.IsDefined(render.ScaleMode) ? render.ScaleMode : ScaleMode.Fit,
             FrameGen = Enum.IsDefined(render.FrameGen) ? render.FrameGen : FrameGenMode.Off,
+            AdaptiveTargetFps = Math.Clamp(render.AdaptiveTargetFps, RenderSettings.MinAdaptiveTargetFps, RenderSettings.MaxAdaptiveTargetFps),
             FrameGenEngine = Enum.IsDefined(render.FrameGenEngine) ? render.FrameGenEngine : FrameGenEngine.Auto,
             HudPosition = Enum.IsDefined(render.HudPosition) ? render.HudPosition : HudPosition.TopLeft,
         };

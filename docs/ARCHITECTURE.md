@@ -30,18 +30,18 @@ A janela de apresentação (`OverlayWindow`) combina três mecanismos nativos do
 2. **`SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE)`**: instrui o compositor DWM a excluir o *overlay* de qualquer sessão `Windows.Graphics.Capture`, impedindo o efeito de "espelho infinito".
 3. **`MaximumFrameLatency = 1` + `DXGI_SWAP_EFFECT_FLIP_DISCARD` + `AllowTearing`**: minimiza a latência de apresentação e permite taxas de atualização variáveis (VRR / FreeSync / G-Sync) quando o VSync está desligado.
 
-## Cadência Temporal da Geração de Frames (2× e 3×)
+## Cadência Temporal da Geração de Frames (2×–5× e Adaptativo)
 
-Quando o modo **2×** ou **3× Optical Flow** está ativo e um novo frame `F_n` chega no instante `T`:
-1. O motor calcula uma única vez por par `(F_{n-1}, F_n)` a métrica de corte de cena (`PSSceneCut`, 1×1) e o campo de vetores suavizado (`PSFlowCoarse` → `PSFlowRefine` → `PSFlowSmooth`). Se detetar corte de cena (`diff >= 0.25`), salta para o frame real mais próximo sem *ghosting*.
-2. Em **2×**, apresenta `F_{n-0.5}` em `T` e agenda o frame real `F_n` para `T + 0.5 × Δt`.
-3. Em **3×**, apresenta `F_{n-2/3}` (`t = 1/3`) em `T`, agenda `F_{n-1/3}` (`t = 2/3`) para `T + Δt/3` (reutilizando o *flow* em cache) e o frame real `F_n` para `T + 2Δt/3`.
+Quando o modo **2×–5×** ou **Adaptativo (Alvo de FPS)** está ativo e um novo frame `F_n` chega no instante `T`:
+1. O motor calcula uma única vez por par `(F_{n-1}, F_n)` a métrica de corte de cena (`PSSceneCut`, 1×1) e o campo de vetores suavizado. Se detetar corte de cena (`diff >= 0.25`), salta para o frame real mais próximo sem *ghosting*.
+2. Nos modos fixos (**2×–5×**), agenda sub-frames igualmente espaçados (`t = k / mult`) ao longo do intervalo medido `Δt`.
+3. No modo **Adaptativo**, o `AdaptiveFramePacer` mantém um relógio contínuo de fase (`1 / targetFps`) entre frames reais consecutivos, calculando os instantes fracionários exatos `t ∈ [0, 1]` para manter os FPS alvo mesmo quando `Δt` oscila. Se a taxa nativa já igualar ou superar o alvo, apresenta diretamente o frame real sem interpolar.
 4. Se o jogo pausar ou exibir uma imagem estática, o último frame apresentado no ecrã é sempre o frame **real** `F_n` sem artefactos.
 
 ## Estrutura de Pastas
 
 - `src/FutureFrame/Capture/` — Interop COM/WinRT (`IGraphicsCaptureItemInterop`, `IDirect3DDxgiInterfaceAccess`), `WindowCapture` e `WindowEnumerator`.
-- `src/FutureFrame/Core/` — Modelos imutáveis (`RenderSettings`), geometria (`ScalingMath`), parsing de `Hotkey`, contadores `FpsCounter` / `FrameIntervalEstimator` e persistência JSON (`SettingsStore`).
+- `src/FutureFrame/Core/` — Modelos imutáveis (`RenderSettings`), geometria (`ScalingMath`), parsing de `Hotkey`, contadores `FpsCounter` / `FrameIntervalEstimator`, `AdaptiveFramePacer` e persistência JSON (`SettingsStore`).
 - `src/FutureFrame/Interop/` — P/Invokes Win32, DWM, WinMM e Magnification API (`Native`).
 - `src/FutureFrame/Rendering/` — `GpuContext`, `RenderTexture`, `Scaler`, `FrameInterpolator`, `NvidiaOpticalFlow`, `HudRenderer` e `OverlayWindow`.
 - `src/FutureFrame/Services/` — `ScalingSession` (thread de renderização dedicada), `GlobalHotkeyService` e `CursorGuard`.

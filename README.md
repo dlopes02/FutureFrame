@@ -1,6 +1,6 @@
 # FutureFrame
 
-**Upscaling espacial em GPU (AMD FSR 1.0, NVIDIA NIS, Bicubic, Integer, Bilinear, Nearest) e Geração de Frames 2×–5× com seletor de motor (NVIDIA Optical Flow Accelerator RTX + HLSL Universal) em tempo real para qualquer janela no Windows.**
+**Upscaling espacial em GPU (AMD FSR 1.0, NVIDIA NIS, Bicubic, Integer, Bilinear, Nearest) e Geração de Frames 2×–5× ou Adaptativa (Alvo de FPS) com seletor de motor (NVIDIA Optical Flow Accelerator RTX + HLSL Universal) em tempo real para qualquer janela no Windows.**
 
 Inspirado no *Lossless Scaling*, o **FutureFrame** permite correr jogos ou aplicações em modo janela numa resolução mais baixa (ex.: `1280×720` ou `1600×900`) e escalá-los em ecrã inteiro com nitidez adaptativa e interpolação de frames em Direct3D 11 — sem modificar ficheiros do jogo.
 
@@ -20,12 +20,13 @@ Inspirado no *Lossless Scaling*, o **FutureFrame** permite correr jogos ou aplic
   - **Integer (Pixel-Perfect)** — múltiplo inteiro exato centrado, ideal para *pixel art*, jogos retro e emuladores.
   - **Nearest Neighbour** — vizinho mais próximo com fator livre.
   - **Desativado (1:1)** — apresenta a janela centrada na resolução nativa (útil para usar apenas geração de frames).
-- **Geração de Frames 2×, 3×, 4× e 5× com Seletor de Motor (`v1.6.0`)**:
+- **Geração de Frames 2×, 3×, 4×, 5× e Adaptativo (`v1.6.1`)**:
+  - **Adaptativo (Alvo de FPS)**: escolhe um objetivo fixo de FPS (30–360 FPS, ex.: `144` ou `180 FPS`) e o *pacer* contínuo de fase gera dinamicamente os frames necessários mesmo quando os FPS do jogo oscilam.
   - **Automático (Recomendado)**: deteta e ativa automaticamente o chip dedicado **NVIDIA Optical Flow Accelerator (OFA)** em GPUs RTX 20/30/40/50, ou recua de forma transparente para **HLSL Qualidade** nas restantes GPUs (AMD, Intel, GTX).
   - **NVIDIA OFA (Hardware RTX)**: integra diretamente a API `nvofapi64.dll` (SDK 5.0 Direct3D 11, grelha `4×4`, precisão sub-píxel `S10.5`) com custo quase nulo nos shaders + **proteção anti-HUD estático** para evitar distorção em minimapas, barras de vida e menus.
   - **HLSL Qualidade (Anti-HUD)**: *Optical Flow* hierárquico universal em GPU (`1/4` e `1/16`) com suavização bilateral (`PSFlowSmooth`), proteção anti-HUD e **deteção automática de cortes de cena (`PSSceneCut`)**.
   - **HLSL Ultra-Leve (Máx. FPS)**: grelha compacta (`1/8` e `1/32`) de custo mínimo na GPU para portáteis, iGPUs ou jogos próximos de 99% de utilização.
-  - Suporta **2×** (`60 → 120 FPS`), **3×** (`40 → 120 FPS`), **4×** (`45 → 180 FPS`) e **5×** (`48 → 240 FPS`), com alternância de motor **em tempo real** e indicação no HUD (`FG 2× OFA` / `HLSL-Q` / `HLSL-F`).
+  - Suporta **2×** (`60 → 120 FPS`), **3×** (`40 → 120 FPS`), **4×** (`45 → 180 FPS`), **5×** (`48 → 240 FPS`) e **Adaptativo** (`→ 144/180 FPS`), com alternância de motor **em tempo real** e indicação no HUD (`FG 2× OFA` / `FG →180 OFA` / `HLSL-Q` / `HLSL-F`).
 - **Perfis por Jogo & Auto-Scale**:
   - Guarda configurações independentes por executável do jogo (ex.: *FSR + FG 2×* num jogo 3D, *Integer* num jogo 2D).
   - **Auto-Scale** deteta automaticamente quando o jogo configurado entra em foco e ativa o escalonamento sem precisares de tocar em nada.

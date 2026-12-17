@@ -278,6 +278,64 @@ public class GpuPipelineTests
         Assert.True(bgLuma < 45, $"Expected dark background at x=16, got luma={bgLuma}.");
     }
 
+    [Fact]
+    public void FrameInterpolator_AdaptiveFractionalTimes_ProduceValidMotionOnWarpAndOfa()
+    {
+        float[] adaptiveTimes = [0.19f, 0.59f, 0.83f];
+
+        // 1. Test HLSL Quality (AMD/Intel/universal path) on WARP
+        using (var warpGpu = GpuContext.Create(useWarp: true))
+        using (var interp = new FrameInterpolator(warpGpu, FrameGenEngine.HlslQuality))
+        {
+            const int w = 128, h = 64;
+            // 24px bar moves +16px: x=[24..47] -> x=[40..63].
+            using var f0 = CreateTextureWithPixels(warpGpu, w, h, (x, y) =>
+                (x >= 24 && x <= 47 && y >= 12 && y <= 51) ? ((byte)245, (byte)245, (byte)245, (byte)255) : ((byte)15, (byte)15, (byte)15, (byte)255));
+            using var f1 = CreateTextureWithPixels(warpGpu, w, h, (x, y) =>
+                (x >= 40 && x <= 63 && y >= 12 && y <= 51) ? ((byte)245, (byte)245, (byte)245, (byte)255) : ((byte)15, (byte)15, (byte)15, (byte)255));
+            using var outTex = new RenderTexture(warpGpu.Device, w, h, Format.B8G8R8A8_UNorm);
+
+            interp.PushFrame(f0.Srv, w, h);
+            interp.PushFrame(f1.Srv, w, h);
+
+            foreach (float t in adaptiveTimes)
+            {
+                interp.Interpolate(f0.Srv, f1.Srv, outTex, t);
+                byte[] px = ReadbackBgra(warpGpu, outTex.Texture, w, h);
+                int expectedCenter = (int)Math.Round(35.5 + 16.0 * t);
+                Assert.True(px[(32 * w + expectedCenter) * 4] > 140,
+                    $"WARP adaptive t={t:0.00} expected bright bar at x={expectedCenter}, got {px[(32 * w + expectedCenter) * 4]}.");
+            }
+        }
+
+        // 2. Test real RTX OFA hardware when available
+        using var hwGpu = GpuContext.Create(useWarp: false);
+        using var hwInterp = new FrameInterpolator(hwGpu, FrameGenEngine.NvidiaOfa);
+        if (!hwInterp.IsNvidiaOfaAvailable)
+            return;
+
+        {
+            const int w = 256, h = 128;
+            using var f0 = CreateTextureWithPixels(hwGpu, w, h, (x, y) =>
+                (x >= 64 && x <= 87 && y >= 24 && y <= 103) ? ((byte)245, (byte)245, (byte)245, (byte)255) : ((byte)20, (byte)20, (byte)20, (byte)255));
+            using var f1 = CreateTextureWithPixels(hwGpu, w, h, (x, y) =>
+                (x >= 84 && x <= 107 && y >= 24 && y <= 103) ? ((byte)245, (byte)245, (byte)245, (byte)255) : ((byte)20, (byte)20, (byte)20, (byte)255));
+            using var outTex = new RenderTexture(hwGpu.Device, w, h, Format.B8G8R8A8_UNorm);
+
+            hwInterp.PushFrame(f0.Srv, w, h);
+            hwInterp.PushFrame(f1.Srv, w, h);
+
+            foreach (float t in adaptiveTimes)
+            {
+                hwInterp.Interpolate(f0.Srv, f1.Srv, outTex, t);
+                byte[] px = ReadbackBgra(hwGpu, outTex.Texture, w, h);
+                int expectedCenter = (int)Math.Round(75.5 + 20.0 * t);
+                Assert.True(px[(64 * w + expectedCenter) * 4] > 140,
+                    $"RTX OFA adaptive t={t:0.00} expected bright bar at x={expectedCenter}, got {px[(64 * w + expectedCenter) * 4]}.");
+            }
+        }
+    }
+
     private static unsafe RenderTexture CreateTextureWithPixels(
         GpuContext gpu, int w, int h, Func<int, int, (byte B, byte G, byte R, byte A)> gen)
     {

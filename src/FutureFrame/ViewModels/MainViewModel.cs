@@ -110,6 +110,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         new(FrameGenMode.X3, "FrameGenX3Label", "FrameGenX3Desc"),
         new(FrameGenMode.X4, "FrameGenX4Label", "FrameGenX4Desc"),
         new(FrameGenMode.X5, "FrameGenX5Label", "FrameGenX5Desc"),
+        new(FrameGenMode.Adaptive, "FrameGenAdaptiveLabel", "FrameGenAdaptiveDesc"),
     ];
 
     public IReadOnlyList<OptionItem<FrameGenEngine>> FrameGenEngines { get; } =
@@ -514,10 +515,21 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public FrameGenMode FrameGen
     {
         get => _selectedProfile.Render.FrameGen;
-        set => UpdateRender(_selectedProfile.Render with { FrameGen = value }, nameof(FrameGen), nameof(IsFrameGenActive), nameof(SelectedFrameGenDescription), nameof(ShowNvidiaOfaFallbackWarning));
+        set => UpdateRender(_selectedProfile.Render with { FrameGen = value }, nameof(FrameGen), nameof(IsFrameGenActive), nameof(IsAdaptiveFrameGen), nameof(SelectedFrameGenDescription), nameof(ShowNvidiaOfaFallbackWarning));
     }
 
     public bool IsFrameGenActive => FrameGen != FrameGenMode.Off;
+
+    public bool IsAdaptiveFrameGen => FrameGen == FrameGenMode.Adaptive;
+
+    public int AdaptiveTargetFps
+    {
+        get => _selectedProfile.Render.AdaptiveTargetFps;
+        set => UpdateRender(_selectedProfile.Render with
+        {
+            AdaptiveTargetFps = Math.Clamp(value, RenderSettings.MinAdaptiveTargetFps, RenderSettings.MaxAdaptiveTargetFps),
+        });
+    }
 
     public string SelectedFrameGenDescription
         => FrameGenModes.FirstOrDefault(x => x.Value == FrameGen)?.Description ?? string.Empty;
@@ -805,11 +817,18 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             if (!IsActive) return;
             _hasReceivedStats = true;
             string ft = ShowFrametime && stats.FrametimeMs > 0 ? $" ({stats.FrametimeMs:0.0} ms)" : string.Empty;
-            int mult = stats.FrameGen.Multiplier();
             string engineTag = string.IsNullOrWhiteSpace(stats.EngineLabel) ? string.Empty : $" {stats.EngineLabel}";
-            TelemetryText = mult > 1
-                ? $"{stats.CaptureFps:0} → {stats.OutputFps:0} FPS{ft}  •  {stats.SourceWidth}×{stats.SourceHeight} → {stats.OutputWidth}×{stats.OutputHeight} ({stats.ScaleFactor:0.00}×)  •  FG {mult}×{engineTag}"
-                : $"{stats.OutputFps:0} FPS{ft}  •  {stats.SourceWidth}×{stats.SourceHeight} → {stats.OutputWidth}×{stats.OutputHeight} ({stats.ScaleFactor:0.00}×)";
+            if (stats.FrameGen == FrameGenMode.Adaptive)
+            {
+                TelemetryText = $"{stats.CaptureFps:0} → {stats.OutputFps:0} FPS{ft}  •  {stats.SourceWidth}×{stats.SourceHeight} → {stats.OutputWidth}×{stats.OutputHeight} ({stats.ScaleFactor:0.00}×)  •  FG →{stats.AdaptiveTargetFps}{engineTag}";
+            }
+            else
+            {
+                int mult = stats.FrameGen.Multiplier();
+                TelemetryText = mult > 1
+                    ? $"{stats.CaptureFps:0} → {stats.OutputFps:0} FPS{ft}  •  {stats.SourceWidth}×{stats.SourceHeight} → {stats.OutputWidth}×{stats.OutputHeight} ({stats.ScaleFactor:0.00}×)  •  FG {mult}×{engineTag}"
+                    : $"{stats.OutputFps:0} FPS{ft}  •  {stats.SourceWidth}×{stats.SourceHeight} → {stats.OutputWidth}×{stats.OutputHeight} ({stats.ScaleFactor:0.00}×)";
+            }
         });
     }
 
@@ -856,6 +875,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(SharpnessPercent));
         OnPropertyChanged(nameof(FrameGen));
         OnPropertyChanged(nameof(IsFrameGenActive));
+        OnPropertyChanged(nameof(IsAdaptiveFrameGen));
+        OnPropertyChanged(nameof(AdaptiveTargetFps));
         OnPropertyChanged(nameof(SelectedFrameGenDescription));
         OnPropertyChanged(nameof(FrameGenEngine));
         OnPropertyChanged(nameof(SelectedFrameGenEngineDescription));

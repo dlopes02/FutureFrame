@@ -197,10 +197,97 @@ public class CoreLogicTests
 
             store.Save(new AppSettings { Language = "fr" });
             Assert.Equal("pt", store.Load().Language);
+
+            store.Save(new AppSettings
+            {
+                Render = new RenderSettings
+                {
+                    FrameGen = FrameGenMode.Adaptive,
+                    AdaptiveTargetFps = 999,
+                },
+            });
+            var clampedHigh = store.Load();
+            Assert.Equal(FrameGenMode.Adaptive, clampedHigh.Render.FrameGen);
+            Assert.Equal(RenderSettings.MaxAdaptiveTargetFps, clampedHigh.Render.AdaptiveTargetFps);
+
+            store.Save(new AppSettings
+            {
+                Render = new RenderSettings
+                {
+                    FrameGen = FrameGenMode.Adaptive,
+                    AdaptiveTargetFps = 5,
+                },
+            });
+            Assert.Equal(RenderSettings.MinAdaptiveTargetFps, store.Load().Render.AdaptiveTargetFps);
         }
         finally
         {
             if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
         }
+    }
+
+    [Fact]
+    public void AdaptiveFramePacer_MaintainsSteadyCadence_AcrossFluctuatingGameFps()
+    {
+        const long freq = 10_000_000; // 10 MHz (100 ns ticks)
+        var pacer = new AdaptiveFramePacer();
+        var slots = new List<(long DueTicks, float Time)>();
+        var allIntermediateTimes = new List<long>();
+
+        // Fluctuating game intervals: 55 FPS (18.18ms), 72 FPS (13.89ms), 60 FPS (16.67ms), 83 FPS (12.05ms) targeting 180 FPS.
+        double[] intervalsMs = [18.18, 13.89, 16.67, 12.05];
+        long arrival = 1_000_000;
+        long expectedStep = (long)((1000.0 / 180.0) * freq / 1000.0);
+
+        foreach (double intervalMs in intervalsMs)
+        {
+            slots.Clear();
+            bool scheduled = pacer.Schedule(arrival, intervalMs, 180, freq, slots, out long stepTicks);
+            Assert.True(scheduled);
+            Assert.Equal(expectedStep, stepTicks);
+            Assert.True(slots.Count >= 2);
+            Assert.Equal(1.0f, slots[^1].Time); // always ends with real-frame fallback
+
+            for (int i = 0; i < slots.Count - 1; i++)
+            {
+                Assert.InRange(slots[i].Time, 0.0f, 1.0f);
+                allIntermediateTimes.Add(slots[i].DueTicks);
+            }
+
+            arrival += (long)(intervalMs * freq / 1000.0);
+        }
+
+        // Verify consecutive scheduled slots are spaced by ~1/180s (within rounding/boundary tolerance).
+        for (int i = 1; i < allIntermediateTimes.Count; i++)
+        {
+            long delta = allIntermediateTimes[i] - allIntermediateTimes[i - 1];
+            Assert.InRange(delta, expectedStep - 2, expectedStep * 2 + 2);
+        }
+    }
+
+    [Fact]
+    public void AdaptiveFramePacer_PassesThrough_WhenSourceMeetsOrExceedsTarget()
+    {
+        const long freq = 10_000_000;
+        var pacer = new AdaptiveFramePacer();
+        var slots = new List<(long DueTicks, float Time)>();
+
+        // Source at ~180 FPS (5.55ms) with target 180 FPS -> should pass through without interpolation.
+        bool scheduled = pacer.Schedule(1_000_000, 5.55, 180, freq, slots, out _);
+        Assert.False(scheduled);
+        Assert.Empty(slots);
+    }
+
+    [Fact]
+    public void AdaptiveFramePacer_Movie24To120_EndsWithRealFrameFallback()
+    {
+        const long freq = 10_000_000;
+        var pacer = new AdaptiveFramePacer();
+        var slots = new List<(long DueTicks, float Time)>();
+
+        bool scheduled = pacer.Schedule(1_000_000, 1000.0 / 24.0, 120, freq, slots, out _);
+        Assert.True(scheduled);
+        Assert.True(slots.Count >= 5);
+        Assert.True(slots[^1].Time >= 0.99f);
     }
 }

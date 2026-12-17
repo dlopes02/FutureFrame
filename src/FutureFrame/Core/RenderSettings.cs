@@ -41,6 +41,8 @@ public enum FrameGenMode
     X4,
     /// <summary>4 interpolated frames per real pair (5x FPS).</summary>
     X5,
+    /// <summary>Dynamically generates frames to maintain a steady target FPS.</summary>
+    Adaptive,
 }
 
 /// <summary>Motion-estimation backend used by Frame Generation.</summary>
@@ -66,6 +68,8 @@ public static class FrameGenExtensions
         FrameGenMode.X5 => 5,
         _ => 1,
     };
+
+    public static bool IsEnabled(this FrameGenMode mode) => mode != FrameGenMode.Off;
 }
 
 /// <summary>Screen corner where the in-game Direct2D FPS/frametime HUD is drawn.</summary>
@@ -80,12 +84,16 @@ public enum HudPosition
 /// <summary>Immutable snapshot of everything the render thread needs. Swapped atomically at runtime.</summary>
 public sealed record RenderSettings
 {
+    public const int MinAdaptiveTargetFps = 30;
+    public const int MaxAdaptiveTargetFps = 360;
+
     public ScalingType ScalingType { get; init; } = ScalingType.Fsr;
     public ScaleMode ScaleMode { get; init; } = ScaleMode.Fit;
     public double CustomFactor { get; init; } = 2.0;
     /// <summary>0 = no sharpening, 1 = maximum (RCAS / NIS).</summary>
     public double Sharpness { get; init; } = 0.5;
     public FrameGenMode FrameGen { get; init; } = FrameGenMode.Off;
+    public int AdaptiveTargetFps { get; init; } = 120;
     public FrameGenEngine FrameGenEngine { get; init; } = FrameGenEngine.Auto;
     public bool VSync { get; init; } = false;
     public bool ShowFps { get; init; } = true;

@@ -158,9 +158,11 @@ public class IntegrationPipelineTests
                 Assert.Equal("EldenRing", vm.SelectedProfile.ProcessName);
 
                 vm.ScalingType = ScalingType.Nis;
-                vm.FrameGen = FrameGenMode.X3;
+                vm.FrameGen = FrameGenMode.Adaptive;
+                vm.AdaptiveTargetFps = 180;
                 vm.FrameGenEngine = FrameGenEngine.NvidiaOfa;
                 vm.MinimizeToTrayOnClose = true;
+                Assert.True(vm.IsAdaptiveFrameGen);
             }
 
             using (var reloaded = new MainViewModel(store, Dispatcher.CurrentDispatcher))
@@ -168,7 +170,9 @@ public class IntegrationPipelineTests
                 Assert.Equal(2, reloaded.Profiles.Count);
                 reloaded.SelectedProfile = reloaded.Profiles[1];
                 Assert.Equal(ScalingType.Nis, reloaded.ScalingType);
-                Assert.Equal(FrameGenMode.X3, reloaded.FrameGen);
+                Assert.Equal(FrameGenMode.Adaptive, reloaded.FrameGen);
+                Assert.True(reloaded.IsAdaptiveFrameGen);
+                Assert.Equal(180, reloaded.AdaptiveTargetFps);
                 Assert.Equal(FrameGenEngine.NvidiaOfa, reloaded.FrameGenEngine);
                 Assert.True(reloaded.SelectedProfileAutoScale);
 
