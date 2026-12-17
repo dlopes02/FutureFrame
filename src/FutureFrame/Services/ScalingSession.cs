@@ -19,7 +19,8 @@ public sealed record SessionStats(
     int OutputHeight,
     double ScaleFactor,
     ScalingType ScalingType,
-    FrameGenMode FrameGen);
+    FrameGenMode FrameGen,
+    string EngineLabel);
 
 /// <summary>
 /// Manages an active upscaling + frame-generation session on a dedicated render thread.
@@ -118,7 +119,7 @@ public sealed class ScalingSession : IDisposable
 
             hud = new HudRenderer();
             scaler = new Scaler(gpu);
-            interpolator = new FrameInterpolator(gpu);
+            interpolator = new FrameInterpolator(gpu, _settings.FrameGenEngine);
 
             int outW = monRect.Width;
             int outH = monRect.Height;
@@ -132,6 +133,7 @@ public sealed class ScalingSession : IDisposable
             int srcW = 0, srcH = 0;
             bool lastCursorCap = curSettings.CaptureCursor;
             FrameGenMode lastFgMode = curSettings.FrameGen;
+            FrameGenEngine lastFgEngine = curSettings.FrameGenEngine;
 
             var capFps = new FpsCounter(1.0);
             var outFps = new FpsCounter(1.0);
@@ -157,12 +159,14 @@ public sealed class ScalingSession : IDisposable
                     capture.SetCursorCapture(curSettings.CaptureCursor);
                     lastCursorCap = curSettings.CaptureCursor;
                 }
-                if (curSettings.FrameGen != lastFgMode)
+                if (curSettings.FrameGen != lastFgMode || curSettings.FrameGenEngine != lastFgEngine)
                 {
+                    interpolator.SetEngine(curSettings.FrameGenEngine);
                     interpolator.Reset();
                     intervalEst.Reset();
                     scheduledSteps.Clear();
                     lastFgMode = curSettings.FrameGen;
+                    lastFgEngine = curSettings.FrameGenEngine;
                 }
 
                 // Hybrid wait: sleep until ~2.5ms before due time, then spin-wait briefly for jitter-free pacing.
@@ -319,13 +323,14 @@ public sealed class ScalingSession : IDisposable
 
                         string ftPart = curSettings.ShowFrametime && ftMs > 0 ? $" ({ftMs:0.0} ms)" : string.Empty;
                         int mult = curSettings.FrameGen.Multiplier();
+                        string eng = interpolator.ActiveEngineShortLabel;
                         hudText = mult > 1
-                            ? $"{cFps:0} → {oFps:0} FPS{ftPart}  |  {curSettings.ScalingType.ToString().ToUpperInvariant()} {factor:0.00}×  |  FG {mult}×"
+                            ? $"{cFps:0} → {oFps:0} FPS{ftPart}  |  {curSettings.ScalingType.ToString().ToUpperInvariant()} {factor:0.00}×  |  FG {mult}× {eng}"
                             : $"{oFps:0} FPS{ftPart}  |  {curSettings.ScalingType.ToString().ToUpperInvariant()} {factor:0.00}×  |  {srcW}×{srcH} → {dest.Width}×{dest.Height}";
 
                         StatsUpdated?.Invoke(new SessionStats(
                             cFps, oFps, ftMs, srcW, srcH, dest.Width, dest.Height, factor,
-                            curSettings.ScalingType, curSettings.FrameGen));
+                            curSettings.ScalingType, curSettings.FrameGen, eng));
                     }
                 }
             }

@@ -43,6 +43,19 @@ public enum FrameGenMode
     X5,
 }
 
+/// <summary>Motion-estimation backend used by Frame Generation.</summary>
+public enum FrameGenEngine
+{
+    /// <summary>Uses NVIDIA OFA hardware when available on RTX GPUs, otherwise HLSL Quality.</summary>
+    Auto,
+    /// <summary>NVIDIA Optical Flow Accelerator (dedicated RTX 20/30/40/50 hardware chip, 4x4 grid, 1/32-px precision).</summary>
+    NvidiaOfa,
+    /// <summary>Universal HLSL Optical Flow with finer 1/4 pyramid and static HUD/UI protection.</summary>
+    HlslQuality,
+    /// <summary>Ultra-lightweight HLSL Optical Flow (1/8 + 1/32 pyramid) for maximum FPS on weaker GPUs.</summary>
+    HlslFast,
+}
+
 public static class FrameGenExtensions
 {
     public static int Multiplier(this FrameGenMode mode) => mode switch
@@ -73,6 +86,7 @@ public sealed record RenderSettings
     /// <summary>0 = no sharpening, 1 = maximum (RCAS / NIS).</summary>
     public double Sharpness { get; init; } = 0.5;
     public FrameGenMode FrameGen { get; init; } = FrameGenMode.Off;
+    public FrameGenEngine FrameGenEngine { get; init; } = FrameGenEngine.Auto;
     public bool VSync { get; init; } = false;
     public bool ShowFps { get; init; } = true;
     public bool ShowFrametime { get; init; } = true;

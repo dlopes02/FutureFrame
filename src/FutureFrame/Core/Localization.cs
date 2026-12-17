@@ -132,8 +132,15 @@ public sealed class Localization : INotifyPropertyChanged
         // Card D: Frame Generation
         ["SectionFrameGen"] = "Geração de Frames (Multiplicador FPS)",
         ["BadgeExperimental"] = "Experimental",
+        ["BadgeRtxOfaDetected"] = "RTX OFA Ativo",
+        ["BadgeRtxOfaTooltip"] = "Chip dedicado NVIDIA Optical Flow Accelerator (RTX) detetado nesta placa gráfica.",
+        ["BadgeHlslUniversal"] = "Motor HLSL",
+        ["BadgeHlslUniversalTooltip"] = "Sem chip NVIDIA OFA detetado — a usar o motor universal HLSL compatível com qualquer GPU.",
         ["LabelMultiplyMode"] = "Modo de Multiplicação",
         ["FrameGenModeAutoName"] = "Modo de geração de frames",
+        ["LabelFrameGenEngine"] = "Motor de Optical Flow",
+        ["FrameGenEngineAutoName"] = "Motor de geração de frames",
+        ["EngineNvidiaOfaFallbackWarning"] = "Nota: NVIDIA OFA não foi detetado nesta GPU — o FutureFrame usará HLSL Qualidade automaticamente.",
         ["FrameGenTip"] = "Dica: em jogos pesados (GPU a 99%), limita os FPS dentro do jogo (ex.: 45–60 FPS) e desliga o VSync do jogo para deixar margem de GPU ao FutureFrame.",
 
         // Card E: In-Game HUD
@@ -194,6 +201,15 @@ public sealed class Localization : INotifyPropertyChanged
         ["FrameGenX4Desc"] = "Gera 3 frames intermédios por par real (ex.: 45 → 180 FPS ou 60 → 240 FPS). Para monitores 144–240 Hz.",
         ["FrameGenX5Label"] = "5× Optical Flow (Quintuplica FPS)",
         ["FrameGenX5Desc"] = "Gera 4 frames intermédios por par real (ex.: 48 → 240 FPS). Máxima fluidez em monitores 240+ Hz.",
+
+        ["EngineAutoLabel"] = "Automático (Recomendado)",
+        ["EngineAutoDesc"] = "Usa automaticamente o chip NVIDIA Optical Flow (RTX) se disponível, ou HLSL Qualidade nas restantes GPUs.",
+        ["EngineNvidiaOfaLabel"] = "NVIDIA OFA (Hardware RTX)",
+        ["EngineNvidiaOfaDesc"] = "Acelerador dedicado das RTX 20/30/40/50 + proteção anti-HUD. Máxima precisão de movimento com custo mínimo nos shaders.",
+        ["EngineHlslQualityLabel"] = "HLSL Qualidade (Anti-HUD)",
+        ["EngineHlslQualityDesc"] = "Fluxo ótico universal (NVIDIA/AMD/Intel) com grelha de maior resolução e proteção de menus/HUD estáticos.",
+        ["EngineHlslFastLabel"] = "HLSL Ultra-Leve (Máx. FPS)",
+        ["EngineHlslFastDesc"] = "Grelha ultra-compacta de custo mínimo na GPU — ideal para portáteis, iGPUs ou jogos que usam 95%+ da placa gráfica.",
 
         ["HudTopLeftLabel"] = "Canto Superior Esquerdo",
         ["HudTopRightLabel"] = "Canto Superior Direito",
@@ -322,8 +338,15 @@ public sealed class Localization : INotifyPropertyChanged
         // Card D: Frame Generation
         ["SectionFrameGen"] = "Frame Generation (FPS Multiplier)",
         ["BadgeExperimental"] = "Experimental",
+        ["BadgeRtxOfaDetected"] = "RTX OFA Ready",
+        ["BadgeRtxOfaTooltip"] = "Dedicated NVIDIA Optical Flow Accelerator (RTX) hardware chip detected on this GPU.",
+        ["BadgeHlslUniversal"] = "HLSL Engine",
+        ["BadgeHlslUniversalTooltip"] = "No NVIDIA OFA hardware detected — using the universal HLSL engine compatible with any GPU.",
         ["LabelMultiplyMode"] = "Multiplication Mode",
         ["FrameGenModeAutoName"] = "Frame generation mode",
+        ["LabelFrameGenEngine"] = "Optical Flow Engine",
+        ["FrameGenEngineAutoName"] = "Frame generation engine",
+        ["EngineNvidiaOfaFallbackWarning"] = "Note: NVIDIA OFA was not detected on this GPU — FutureFrame will fall back to HLSL Quality automatically.",
         ["FrameGenTip"] = "Tip: in GPU-heavy games (99% GPU), cap in-game FPS (e.g., 45–60 FPS) and disable in-game VSync to leave GPU headroom for FutureFrame.",
 
         // Card E: In-Game HUD
@@ -384,6 +407,15 @@ public sealed class Localization : INotifyPropertyChanged
         ["FrameGenX4Desc"] = "Generates 3 intermediate frames per real pair (e.g., 45 → 180 FPS or 60 → 240 FPS). For 144–240 Hz monitors.",
         ["FrameGenX5Label"] = "5× Optical Flow (Quintuple FPS)",
         ["FrameGenX5Desc"] = "Generates 4 intermediate frames per real pair (e.g., 48 → 240 FPS). Maximum smoothness on 240+ Hz monitors.",
+
+        ["EngineAutoLabel"] = "Auto (Recommended)",
+        ["EngineAutoDesc"] = "Automatically uses the NVIDIA Optical Flow (RTX) hardware chip when available, or HLSL Quality on other GPUs.",
+        ["EngineNvidiaOfaLabel"] = "NVIDIA OFA (RTX Hardware)",
+        ["EngineNvidiaOfaDesc"] = "Dedicated RTX 20/30/40/50 hardware accelerator + anti-HUD protection. Highest motion accuracy with minimal shader load.",
+        ["EngineHlslQualityLabel"] = "HLSL Quality (Anti-HUD)",
+        ["EngineHlslQualityDesc"] = "Universal GPU optical flow (NVIDIA/AMD/Intel) with higher-resolution grid and static HUD/UI protection.",
+        ["EngineHlslFastLabel"] = "HLSL Ultra-Fast (Max FPS)",
+        ["EngineHlslFastDesc"] = "Ultra-compact motion grid with minimal GPU cost — ideal for laptops, iGPUs, or games using 95%+ GPU.",
 
         ["HudTopLeftLabel"] = "Top Left Corner",
         ["HudTopRightLabel"] = "Top Right Corner",

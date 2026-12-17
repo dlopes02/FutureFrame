@@ -13,6 +13,7 @@ Texture2D<float4> TexA : register(t0); // previous (color or luma)
 Texture2D<float4> TexB : register(t1); // current  (color or luma)
 Texture2D<float4> TexFlow : register(t2);
 Texture2D<float4> TexCut  : register(t3); // 1x1 scene-cut score
+Texture2D<int2>   TexNvOf : register(t4); // NVIDIA OFA S10.5 fixed-point flow vectors (R16G16_SInt)
 SamplerState PointSmp  : register(s0);
 SamplerState LinearSmp : register(s1);
 
@@ -25,6 +26,24 @@ cbuffer FrameGenCB : register(b0)
     float  Time;         // interpolation position (e.g. 0.5 for 2x; 0.2/0.4/0.6/0.8 for 5x)
     float  CutThreshold; // mean L2 luma diff above which a scene cut is declared
 };
+
+// Full-resolution grayscale luma copy for NVIDIA Optical Flow hardware input (R8_UNorm).
+float4 PSLumaCopy(VSOut i) : SV_Target
+{
+    float3 c = TexA.SampleLevel(PointSmp, i.uv, 0).rgb;
+    return Luma(c).xxxx;
+}
+
+// Converts NVIDIA OFA S10.5 fixed-point pixel vectors (R16G16_SInt at t4) to UV-space flow.
+// InSize.zw = 1 / (srcW, srcH), OutSize.xy = (gridW, gridH).
+float4 PSConvertNvOf(VSOut i) : SV_Target
+{
+    int2 coord = clamp(int2(floor(i.uv * OutSize.xy)), int2(0, 0), int2(OutSize.xy) - int2(1, 1));
+    int2 raw = TexNvOf.Load(int3(coord, 0));
+    // S10.5 fixed point -> pixels = raw / 32.0 -> UV = pixels * (1 / srcSize)
+    float2 mvUv = (float2(raw) * (1.0 / 32.0)) * InSize.zw;
+    return float4(mvUv, 0.01, 1.0);
+}
 
 // Downsamples full-res RGB to L1 perceptual luma (sqrt boosts shadow/night-scene contrast 5x for optical flow).
 float4 PSLumaDown4(VSOut i) : SV_Target
@@ -262,7 +281,14 @@ float4 PSInterpolate(VSOut i) : SV_Target
     float errWarp = abs(Luma(a) - Luma(b));
     float errZero = abs(Luma(a0) - Luma(b0));
     float fallback = saturate((errWarp - errZero) * 8.0);
-    float3 blended = lerp(a0, b0, t);
 
+    // Static HUD / UI protection (enabled in Quality & NVIDIA OFA modes via Radius != 0):
+    // pixels that are identical across consecutive frames (crosshairs, minimaps, health bars) stay crisp.
+    if (Radius != 0 && errZero < 0.012 && errWarp > 0.025)
+    {
+        fallback = max(fallback, saturate((errWarp - 0.02) * 16.0));
+    }
+
+    float3 blended = lerp(a0, b0, t);
     return float4(lerp(warped, blended, fallback), 1.0);
 }

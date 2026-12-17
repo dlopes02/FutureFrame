@@ -90,7 +90,7 @@ public sealed class GpuContext : IDisposable
 
         var ctx = Context;
         // Unbind everything first so a texture used as an input in the previous pass can be a target now.
-        ctx.PSSetShaderResources(0, new ID3D11ShaderResourceView[4]);
+        ctx.PSSetShaderResources(0, new ID3D11ShaderResourceView[5]);
         ctx.OMSetRenderTargets(target);
         ctx.OMSetBlendState(alphaBlend ? PremulAlphaBlend : null);
         ctx.RSSetViewport(viewport);
@@ -106,7 +106,7 @@ public sealed class GpuContext : IDisposable
         ctx.Draw(3, 0);
 
         if (alphaBlend) ctx.OMSetBlendState(null);
-        ctx.PSSetShaderResources(0, new ID3D11ShaderResourceView[4]);
+        ctx.PSSetShaderResources(0, new ID3D11ShaderResourceView[5]);
         ctx.OMSetRenderTargets((ID3D11RenderTargetView?)null!);
     }
 

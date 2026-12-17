@@ -1,6 +1,6 @@
 # Arquitetura do FutureFrame
 
-O **FutureFrame** captura qualquer janela no Windows através de `Windows.Graphics.Capture`, processa *upscaling* espacial e geração de frames (2×) inteiramente em GPU via **Direct3D 11**, e apresenta o resultado num *overlay* `DXGI Flip-Model` *click-through* de ecrã inteiro.
+O **FutureFrame** captura qualquer janela no Windows através de `Windows.Graphics.Capture`, processa *upscaling* espacial e geração de frames (2×–5×) inteiramente em GPU via **Direct3D 11** (com aceleração de hardware **NVIDIA Optical Flow Accelerator** opcional), e apresenta o resultado num *overlay* `DXGI Flip-Model` *click-through* de ecrã inteiro.
 
 ## Pipeline de Captura, Frame Generation e Upscaling
 
@@ -8,11 +8,13 @@ O **FutureFrame** captura qualquer janela no Windows através de `Windows.Graphi
 flowchart LR
     WGC["Windows.Graphics.Capture\n(Direct3D11CaptureFramePool)"] --> Crop["Recorte da Área Cliente\n(CopySubresourceRegion)"]
     Crop --> Hist["Ring Buffer GPU\n(Frame N-1 & Frame N)"]
-    Hist --> FG{"Frame Gen 2×?"}
-    FG -- "Sim (2× / 3×)" --> Pyr["Pirâmides de Luminância\n(1/4 e 1/16 R16_Float)"]
+    Hist --> FG{"Frame Gen 2×–5×?"}
+    FG -- "NVIDIA OFA (RTX)" --> NvOf["Hardware OFA D3D11\n(nvofapi64.dll 4×4 S10.5)"]
+    FG -- "HLSL Qualidade / Leve" --> Pyr["Pirâmides de Luminância\n(1/4 ou 1/8 R16_Float)"]
     Pyr --> Cut["Deteção Scene-Cut\n(1×1 L2 Diff)"]
-    Pyr --> Flow["Optical Flow Simétrico\n(Coarse L2 -> Refine L1 -> Smooth)"]
-    Cut --> Warp["Interpolação Compensada\n(t=0.5 ou t=1/3, 2/3)"]
+    Pyr --> Flow["Optical Flow Simétrico\n(Coarse -> Refine -> Smooth)"]
+    NvOf --> Warp["Interpolação Compensada\n+ Proteção Anti-HUD"]
+    Cut --> Warp
     Flow --> Warp
     Warp --> Scale["Scaler GPU\n(FSR 1.0 / NIS / Bicubic / Bilinear / Integer / Nearest)"]
     FG -- "Não / Frame Real" --> Scale
@@ -41,7 +43,7 @@ Quando o modo **2×** ou **3× Optical Flow** está ativo e um novo frame `F_n` 
 - `src/FutureFrame/Capture/` — Interop COM/WinRT (`IGraphicsCaptureItemInterop`, `IDirect3DDxgiInterfaceAccess`), `WindowCapture` e `WindowEnumerator`.
 - `src/FutureFrame/Core/` — Modelos imutáveis (`RenderSettings`), geometria (`ScalingMath`), parsing de `Hotkey`, contadores `FpsCounter` / `FrameIntervalEstimator` e persistência JSON (`SettingsStore`).
 - `src/FutureFrame/Interop/` — P/Invokes Win32, DWM, WinMM e Magnification API (`Native`).
-- `src/FutureFrame/Rendering/` — `GpuContext`, `RenderTexture`, `Scaler`, `FrameInterpolator`, `HudRenderer` e `OverlayWindow`.
+- `src/FutureFrame/Rendering/` — `GpuContext`, `RenderTexture`, `Scaler`, `FrameInterpolator`, `NvidiaOpticalFlow`, `HudRenderer` e `OverlayWindow`.
 - `src/FutureFrame/Services/` — `ScalingSession` (thread de renderização dedicada), `GlobalHotkeyService` e `CursorGuard`.
 - `src/FutureFrame/Shaders/` — Shaders HLSL (`Common.hlsl`, `Scale.hlsl`, `Fsr.hlsl`, `FrameGen.hlsl`) embutidos no binário.
 - `src/FutureFrame/ViewModels/` & `Themes/` — Interface WPF MVVM com tema escuro responsivo.

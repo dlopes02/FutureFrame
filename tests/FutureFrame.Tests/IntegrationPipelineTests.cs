@@ -97,6 +97,7 @@ public class IntegrationPipelineTests
                 vm.CustomFactor = 2.25;
                 vm.Sharpness = 0.8;
                 vm.FrameGen = FrameGenMode.X2;
+                vm.FrameGenEngine = FrameGenEngine.HlslFast;
                 vm.StartDelaySeconds = 4;
                 vm.ApplyRecordedHotkey(new Hotkey(HotkeyModifiers.Ctrl | HotkeyModifiers.Shift, 0x79)); // Ctrl+Shift+F10
 
@@ -104,6 +105,8 @@ public class IntegrationPipelineTests
                 Assert.True(vm.IsSharpnessApplicable);
                 Assert.True(vm.IsFrameGenActive);
                 Assert.Equal(80, vm.SharpnessPercent);
+                Assert.NotEmpty(vm.SelectedFrameGenEngineDescription);
+                Assert.NotEmpty(vm.HardwareEngineBadgeText);
 
                 // Start countdown and immediately cancel via ToggleScaling.
                 vm.UseForegroundCountdown = true;
@@ -123,6 +126,7 @@ public class IntegrationPipelineTests
             Assert.Equal(2.25, reloaded.CustomFactor);
             Assert.Equal(0.8, reloaded.Sharpness);
             Assert.Equal(FrameGenMode.X2, reloaded.FrameGen);
+            Assert.Equal(FrameGenEngine.HlslFast, reloaded.FrameGenEngine);
             Assert.Equal(4, reloaded.StartDelaySeconds);
             Assert.Equal("Ctrl+Shift+F10", reloaded.HotkeyText);
         }
@@ -155,6 +159,7 @@ public class IntegrationPipelineTests
 
                 vm.ScalingType = ScalingType.Nis;
                 vm.FrameGen = FrameGenMode.X3;
+                vm.FrameGenEngine = FrameGenEngine.NvidiaOfa;
                 vm.MinimizeToTrayOnClose = true;
             }
 
@@ -164,6 +169,7 @@ public class IntegrationPipelineTests
                 reloaded.SelectedProfile = reloaded.Profiles[1];
                 Assert.Equal(ScalingType.Nis, reloaded.ScalingType);
                 Assert.Equal(FrameGenMode.X3, reloaded.FrameGen);
+                Assert.Equal(FrameGenEngine.NvidiaOfa, reloaded.FrameGenEngine);
                 Assert.True(reloaded.SelectedProfileAutoScale);
 
                 reloaded.DeleteSelectedProfile();

@@ -76,7 +76,7 @@
                                 Padding="8,2"
                                 Margin="10,0,0,0"
                                 VerticalAlignment="Center">
-                            <TextBlock Text="v1.5.8 • FSR 1.0 • NIS • FG 2×–5×"
+                            <TextBlock Text="v1.6.0 • FSR • NIS • OFA • FG 2×–5×"
                                        Foreground="{StaticResource AccentBrush}"
                                        FontSize="11"
                                        FontWeight="SemiBold" />
@@ -580,14 +580,50 @@
                                     <TextBlock Text="{Binding [SectionFrameGen], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource SectionTitle}" />
                                 </StackPanel>
 
-                                <Border Background="#2A1E08"
-                                        BorderBrush="#B45309"
+                                <Border CornerRadius="6"
                                         BorderThickness="1"
-                                        CornerRadius="6"
                                         Padding="8,2"
                                         HorizontalAlignment="Right"
-                                        VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding [BadgeExperimental], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Foreground="#FBBF24" FontSize="10.5" FontWeight="SemiBold" />
+                                        VerticalAlignment="Center"
+                                        ToolTip="{Binding HardwareEngineBadgeTooltip}">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="#132238" />
+                                            <Setter Property="BorderBrush" Value="#2A4A72" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsNvidiaOfaAvailable}" Value="True">
+                                                    <Setter Property="Background" Value="#0A291E" />
+                                                    <Setter Property="BorderBrush" Value="#10B981" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="6.5" Height="6.5" VerticalAlignment="Center" Margin="0,0,6,0">
+                                            <Ellipse.Style>
+                                                <Style TargetType="Ellipse">
+                                                    <Setter Property="Fill" Value="{StaticResource AccentBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsNvidiaOfaAvailable}" Value="True">
+                                                            <Setter Property="Fill" Value="#34D399" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Ellipse.Style>
+                                        </Ellipse>
+                                        <TextBlock Text="{Binding HardwareEngineBadgeText}" FontSize="10.5" FontWeight="SemiBold">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="#7DD3FC" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsNvidiaOfaAvailable}" Value="True">
+                                                            <Setter Property="Foreground" Value="#34D399" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </StackPanel>
                                 </Border>
                             </DockPanel>
 
@@ -596,12 +632,31 @@
                                       SelectedValue="{Binding FrameGen}"
                                       SelectedValuePath="Value"
                                       DisplayMemberPath="Label"
-                                      Margin="0,0,0,8"
+                                      Margin="0,0,0,12"
                                       AutomationProperties.Name="{Binding [FrameGenModeAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
+
+                            <StackPanel IsEnabled="{Binding IsFrameGenActive}" Margin="0,0,0,8">
+                                <TextBlock Text="{Binding [LabelFrameGenEngine], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource FieldLabel}" Margin="0,0,0,6" />
+                                <ComboBox ItemsSource="{Binding FrameGenEngines}"
+                                          SelectedValue="{Binding FrameGenEngine}"
+                                          SelectedValuePath="Value"
+                                          DisplayMemberPath="Label"
+                                          AutomationProperties.Name="{Binding [FrameGenEngineAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
+                            </StackPanel>
 
                             <Border Style="{StaticResource InfoBox}">
                                 <StackPanel>
                                     <TextBlock Text="{Binding SelectedFrameGenDescription}" Style="{StaticResource FieldHint}" />
+                                    <TextBlock Text="{Binding SelectedFrameGenEngineDescription}"
+                                               Style="{StaticResource FieldHint}"
+                                               Visibility="{Binding IsFrameGenActive, Converter={StaticResource BoolToVis}}"
+                                               Margin="0,5,0,0" />
+                                    <TextBlock Text="{Binding [EngineNvidiaOfaFallbackWarning], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                                               Visibility="{Binding ShowNvidiaOfaFallbackWarning, Converter={StaticResource BoolToVis}}"
+                                               Foreground="#FBBF24"
+                                               FontSize="11"
+                                               TextWrapping="Wrap"
+                                               Margin="0,5,0,0" />
                                     <TextBlock Text="{Binding [FrameGenTip], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
                                                Foreground="#7DD3FC"
                                                FontSize="11"

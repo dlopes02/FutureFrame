@@ -6,6 +6,7 @@ using System.Windows.Threading;
 using FutureFrame.Capture;
 using FutureFrame.Core;
 using FutureFrame.Interop;
+using FutureFrame.Rendering;
 using FutureFrame.Services;
 
 namespace FutureFrame.ViewModels;
@@ -111,6 +112,18 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         new(FrameGenMode.X5, "FrameGenX5Label", "FrameGenX5Desc"),
     ];
 
+    public IReadOnlyList<OptionItem<FrameGenEngine>> FrameGenEngines { get; } =
+    [
+        new(FrameGenEngine.Auto, "EngineAutoLabel", "EngineAutoDesc"),
+        new(FrameGenEngine.NvidiaOfa, "EngineNvidiaOfaLabel", "EngineNvidiaOfaDesc"),
+        new(FrameGenEngine.HlslQuality, "EngineHlslQualityLabel", "EngineHlslQualityDesc"),
+        new(FrameGenEngine.HlslFast, "EngineHlslFastLabel", "EngineHlslFastDesc"),
+    ];
+
+    public bool IsNvidiaOfaAvailable { get; }
+    public string HardwareEngineBadgeText => Localization.Get(IsNvidiaOfaAvailable ? "BadgeRtxOfaDetected" : "BadgeHlslUniversal");
+    public string HardwareEngineBadgeTooltip => Localization.Get(IsNvidiaOfaAvailable ? "BadgeRtxOfaTooltip" : "BadgeHlslUniversalTooltip");
+
     public IReadOnlyList<OptionItem<HudPosition>> HudPositions { get; } =
     [
         new(HudPosition.TopLeft, "HudTopLeftLabel"),
@@ -133,6 +146,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         _store = store ?? new SettingsStore();
         _dispatcher = dispatcher ?? Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher;
+        IsNvidiaOfaAvailable = NvidiaOpticalFlow.IsHardwareAvailable();
         _appSettings = _store.Load();
         Localization.Instance.Language = _appSettings.Language;
 
@@ -199,6 +213,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         foreach (var item in ScalingTypes) item.NotifyLanguageChanged();
         foreach (var item in ScaleModes) item.NotifyLanguageChanged();
         foreach (var item in FrameGenModes) item.NotifyLanguageChanged();
+        foreach (var item in FrameGenEngines) item.NotifyLanguageChanged();
         foreach (var item in HudPositions) item.NotifyLanguageChanged();
 
         _defaultProfile.Name = Localization.Get("ProfileDefault");
@@ -212,6 +227,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(HotkeyText));
         OnPropertyChanged(nameof(SelectedScalingDescription));
         OnPropertyChanged(nameof(SelectedFrameGenDescription));
+        OnPropertyChanged(nameof(SelectedFrameGenEngineDescription));
+        OnPropertyChanged(nameof(HardwareEngineBadgeText));
+        OnPropertyChanged(nameof(HardwareEngineBadgeTooltip));
         OnPropertyChanged(nameof(SelectedProfile));
     }
 
@@ -496,13 +514,25 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public FrameGenMode FrameGen
     {
         get => _selectedProfile.Render.FrameGen;
-        set => UpdateRender(_selectedProfile.Render with { FrameGen = value }, nameof(FrameGen), nameof(IsFrameGenActive), nameof(SelectedFrameGenDescription));
+        set => UpdateRender(_selectedProfile.Render with { FrameGen = value }, nameof(FrameGen), nameof(IsFrameGenActive), nameof(SelectedFrameGenDescription), nameof(ShowNvidiaOfaFallbackWarning));
     }
 
     public bool IsFrameGenActive => FrameGen != FrameGenMode.Off;
 
     public string SelectedFrameGenDescription
         => FrameGenModes.FirstOrDefault(x => x.Value == FrameGen)?.Description ?? string.Empty;
+
+    public FrameGenEngine FrameGenEngine
+    {
+        get => _selectedProfile.Render.FrameGenEngine;
+        set => UpdateRender(_selectedProfile.Render with { FrameGenEngine = value }, nameof(FrameGenEngine), nameof(SelectedFrameGenEngineDescription), nameof(ShowNvidiaOfaFallbackWarning));
+    }
+
+    public string SelectedFrameGenEngineDescription
+        => FrameGenEngines.FirstOrDefault(x => x.Value == FrameGenEngine)?.Description ?? string.Empty;
+
+    public bool ShowNvidiaOfaFallbackWarning
+        => IsFrameGenActive && FrameGenEngine == FrameGenEngine.NvidiaOfa && !IsNvidiaOfaAvailable;
 
     // ---- Output & Cursor options ----
 
@@ -776,8 +806,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             _hasReceivedStats = true;
             string ft = ShowFrametime && stats.FrametimeMs > 0 ? $" ({stats.FrametimeMs:0.0} ms)" : string.Empty;
             int mult = stats.FrameGen.Multiplier();
+            string engineTag = string.IsNullOrWhiteSpace(stats.EngineLabel) ? string.Empty : $" {stats.EngineLabel}";
             TelemetryText = mult > 1
-                ? $"{stats.CaptureFps:0} → {stats.OutputFps:0} FPS{ft}  •  {stats.SourceWidth}×{stats.SourceHeight} → {stats.OutputWidth}×{stats.OutputHeight} ({stats.ScaleFactor:0.00}×)  •  FG {mult}×"
+                ? $"{stats.CaptureFps:0} → {stats.OutputFps:0} FPS{ft}  •  {stats.SourceWidth}×{stats.SourceHeight} → {stats.OutputWidth}×{stats.OutputHeight} ({stats.ScaleFactor:0.00}×)  •  FG {mult}×{engineTag}"
                 : $"{stats.OutputFps:0} FPS{ft}  •  {stats.SourceWidth}×{stats.SourceHeight} → {stats.OutputWidth}×{stats.OutputHeight} ({stats.ScaleFactor:0.00}×)";
         });
     }
@@ -826,6 +857,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(FrameGen));
         OnPropertyChanged(nameof(IsFrameGenActive));
         OnPropertyChanged(nameof(SelectedFrameGenDescription));
+        OnPropertyChanged(nameof(FrameGenEngine));
+        OnPropertyChanged(nameof(SelectedFrameGenEngineDescription));
+        OnPropertyChanged(nameof(ShowNvidiaOfaFallbackWarning));
         OnPropertyChanged(nameof(VSync));
         OnPropertyChanged(nameof(ShowFps));
         OnPropertyChanged(nameof(ShowFrametime));

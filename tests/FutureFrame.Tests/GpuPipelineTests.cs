@@ -17,6 +17,8 @@ public class GpuPipelineTests
     [InlineData("Scale.hlsl", "PSBicubic", "ps_5_0")]
     [InlineData("Fsr.hlsl", "PSEasu", "ps_5_0")]
     [InlineData("Fsr.hlsl", "PSRcas", "ps_5_0")]
+    [InlineData("FrameGen.hlsl", "PSLumaCopy", "ps_5_0")]
+    [InlineData("FrameGen.hlsl", "PSConvertNvOf", "ps_5_0")]
     [InlineData("FrameGen.hlsl", "PSLumaDown4", "ps_5_0")]
     [InlineData("FrameGen.hlsl", "PSDown4", "ps_5_0")]
     [InlineData("FrameGen.hlsl", "PSSceneCut", "ps_5_0")]
@@ -227,6 +229,53 @@ public class GpuPipelineTests
 
         Assert.Equal(4, FrameGenMode.X4.Multiplier());
         Assert.Equal(5, FrameGenMode.X5.Multiplier());
+    }
+
+    [Theory]
+    [InlineData(FrameGenEngine.Auto, FrameGenEngine.HlslQuality, "HLSL-Q")]
+    [InlineData(FrameGenEngine.NvidiaOfa, FrameGenEngine.HlslQuality, "HLSL-Q")] // WARP falls back cleanly to HLSL Quality
+    [InlineData(FrameGenEngine.HlslQuality, FrameGenEngine.HlslQuality, "HLSL-Q")]
+    [InlineData(FrameGenEngine.HlslFast, FrameGenEngine.HlslFast, "HLSL-F")]
+    public void FrameInterpolator_EngineSelection_ResolvesCleanlyOnWarp(
+        FrameGenEngine requested, FrameGenEngine expectedActive, string expectedLabel)
+    {
+        using var gpu = GpuContext.Create(useWarp: true);
+        using var interp = new FrameInterpolator(gpu, requested);
+
+        Assert.False(interp.IsNvidiaOfaAvailable);
+        Assert.Equal(expectedActive, interp.ActiveEngine);
+        Assert.Equal(expectedLabel, interp.ActiveEngineShortLabel);
+    }
+
+    [Fact]
+    public void FrameInterpolator_NvidiaOfaHardware_TracksMotionOnRtxGpu()
+    {
+        using var gpu = GpuContext.Create(useWarp: false);
+        using var interp = new FrameInterpolator(gpu, FrameGenEngine.NvidiaOfa);
+        if (!interp.IsNvidiaOfaAvailable)
+            return; // Non-RTX machine (e.g. CI runner) — skip hardware check gracefully.
+
+        Assert.Equal(FrameGenEngine.NvidiaOfa, interp.ActiveEngine);
+        Assert.Equal("OFA", interp.ActiveEngineShortLabel);
+
+        const int w = 256, h = 128;
+        // 24px bright bar moves +16px: x=[64..87] -> x=[80..103], expected midpoint at x=[72..95] (center x=83).
+        using var f0 = CreateTextureWithPixels(gpu, w, h, (x, y) =>
+            (x >= 64 && x <= 87 && y >= 24 && y <= 103) ? ((byte)245, (byte)245, (byte)245, (byte)255) : ((byte)20, (byte)20, (byte)20, (byte)255));
+        using var f1 = CreateTextureWithPixels(gpu, w, h, (x, y) =>
+            (x >= 80 && x <= 103 && y >= 24 && y <= 103) ? ((byte)245, (byte)245, (byte)245, (byte)255) : ((byte)20, (byte)20, (byte)20, (byte)255));
+        using var mid = new RenderTexture(gpu.Device, w, h, Format.B8G8R8A8_UNorm);
+
+        interp.PushFrame(f0.Srv, w, h);
+        interp.PushFrame(f1.Srv, w, h);
+        interp.Interpolate(f0.Srv, f1.Srv, mid, 0.5f);
+
+        byte[] px = ReadbackBgra(gpu, mid.Texture, w, h);
+        int midLuma = px[(64 * w + 83) * 4];
+        int bgLuma = px[(64 * w + 16) * 4];
+
+        Assert.True(midLuma > 150, $"Expected NVIDIA OFA hardware-interpolated bar at x=83, got luma={midLuma}.");
+        Assert.True(bgLuma < 45, $"Expected dark background at x=16, got luma={bgLuma}.");
     }
 
     private static unsafe RenderTexture CreateTextureWithPixels(
