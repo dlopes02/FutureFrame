@@ -21,7 +21,7 @@ Inspirado no *Lossless Scaling*, o **FutureFrame** permite correr jogos ou aplic
   - **Nearest Neighbour** — vizinho mais próximo com fator livre.
   - **Desativado (1:1)** — apresenta a janela centrada na resolução nativa (útil para usar apenas geração de frames).
 - **Geração de Frames 2×, 3×, 4×, 5× e Adaptativo (`v1.6.1`)**:
-  - **Adaptativo (Alvo de FPS)**: escolhe um objetivo fixo de FPS (30–360 FPS, ex.: `144` ou `180 FPS`) e o *pacer* contínuo de fase gera dinamicamente os frames necessários mesmo quando os FPS do jogo oscilam.
+  - **Adaptativo (Alvo de FPS)**: escolhe um objetivo fixo de FPS (30–560 FPS, ex.: `144`, `180` ou `540 FPS`) e o *pacer* contínuo de fase gera dinamicamente os frames necessários mesmo quando os FPS do jogo oscilam.
   - **Automático (Recomendado)**: deteta e ativa automaticamente o chip dedicado **NVIDIA Optical Flow Accelerator (OFA)** em GPUs RTX 20/30/40/50, ou recua de forma transparente para **HLSL Qualidade** nas restantes GPUs (AMD, Intel, GTX).
   - **NVIDIA OFA (Hardware RTX)**: integra diretamente a API `nvofapi64.dll` (SDK 5.0 Direct3D 11, grelha `4×4`, precisão sub-píxel `S10.5`) com custo quase nulo nos shaders + **proteção anti-HUD estático** para evitar distorção em minimapas, barras de vida e menus.
   - **HLSL Qualidade (Anti-HUD)**: *Optical Flow* hierárquico universal em GPU (`1/4` e `1/16`) com suavização bilateral (`PSFlowSmooth`), proteção anti-HUD e **deteção automática de cortes de cena (`PSSceneCut`)**.

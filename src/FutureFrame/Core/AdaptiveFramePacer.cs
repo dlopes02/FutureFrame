@@ -6,7 +6,7 @@ namespace FutureFrame.Core;
 /// </summary>
 public sealed class AdaptiveFramePacer
 {
-    private const int MaxStepsPerFrame = 10;
+    private const int MaxStepsPerFrame = 16;
     private long _nextSlotTicks;
 
     public void Reset() => _nextSlotTicks = 0;

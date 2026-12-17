@@ -85,7 +85,7 @@ public enum HudPosition
 public sealed record RenderSettings
 {
     public const int MinAdaptiveTargetFps = 30;
-    public const int MaxAdaptiveTargetFps = 360;
+    public const int MaxAdaptiveTargetFps = 560;
 
     public ScalingType ScalingType { get; init; } = ScalingType.Fsr;
     public ScaleMode ScaleMode { get; init; } = ScaleMode.Fit;

@@ -647,7 +647,7 @@
                                                FontWeight="Bold"
                                                HorizontalAlignment="Right" />
                                 </DockPanel>
-                                <Slider Minimum="30" Maximum="360"
+                                <Slider Minimum="30" Maximum="560"
                                         TickFrequency="1" IsSnapToTickEnabled="True"
                                         SmallChange="1" LargeChange="10"
                                         Value="{Binding AdaptiveTargetFps}"

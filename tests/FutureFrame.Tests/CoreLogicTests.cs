@@ -290,4 +290,29 @@ public class CoreLogicTests
         Assert.True(slots.Count >= 5);
         Assert.True(slots[^1].Time >= 0.99f);
     }
+
+    [Fact]
+    public void AdaptiveFramePacer_SupportsHighRefresh560Fps()
+    {
+        const long freq = 10_000_000;
+        var pacer = new AdaptiveFramePacer();
+        var slots = new List<(long DueTicks, float Time)>();
+        long expectedStep = (long)((1000.0 / 560.0) * freq / 1000.0);
+
+        // 120 FPS -> 560 FPS (~4.67x)
+        bool scheduled120 = pacer.Schedule(1_000_000, 1000.0 / 120.0, 560, freq, slots, out long stepTicks120);
+        Assert.True(scheduled120);
+        Assert.Equal(expectedStep, stepTicks120);
+        Assert.InRange(slots.Count, 4, 6);
+        Assert.True(slots[^1].Time >= 0.99f);
+
+        // 60 FPS -> 560 FPS (~9.33x)
+        pacer.Reset();
+        slots.Clear();
+        bool scheduled60 = pacer.Schedule(2_000_000, 1000.0 / 60.0, 560, freq, slots, out long stepTicks60);
+        Assert.True(scheduled60);
+        Assert.Equal(expectedStep, stepTicks60);
+        Assert.InRange(slots.Count, 9, 11);
+        Assert.True(slots[^1].Time >= 0.99f);
+    }
 }
