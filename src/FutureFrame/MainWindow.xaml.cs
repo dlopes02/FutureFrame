@@ -66,7 +66,7 @@ public partial class MainWindow : Window
     {
         if (!_hotkeyService.TryRegister(hotkey))
         {
-            _vm.ErrorMessage = $"Não foi possível registar o atalho global '{hotkey}' (pode estar em uso por outra aplicação). Escolhe outra combinação.";
+            _vm.ErrorMessage = Core.Localization.Format("ErrRegisterHotkey", hotkey);
         }
     }
 
@@ -102,7 +102,7 @@ public partial class MainWindow : Window
         bool isFunctionKey = vk is >= 0x70 and <= 0x87;
         if (mods == HotkeyModifiers.None && !isFunctionKey)
         {
-            _vm.ErrorMessage = "Usa pelo menos uma tecla modificadora (Ctrl, Alt ou Shift) ou uma tecla F1–F12.";
+            _vm.ErrorMessage = Core.Localization.Get("ErrHotkeyModifierRequired");
             _vm.IsRecordingHotkey = false;
             return;
         }

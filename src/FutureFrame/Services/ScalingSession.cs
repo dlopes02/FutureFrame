@@ -73,14 +73,14 @@ public sealed class ScalingSession : IDisposable
         try
         {
             if (!Native.IsWindow(_targetHwnd))
-                throw new InvalidOperationException("A janela selecionada já não existe.");
+                throw new InvalidOperationException(Localization.Get("ErrWindowNoLongerExists"));
 
             if (!WindowCapture.IsSupported())
-                throw new NotSupportedException("Windows.Graphics.Capture não é suportado neste sistema.");
+                throw new NotSupportedException(Localization.Get("ErrCaptureNotSupported"));
 
             var monRect = Native.GetMonitorRect(_targetHwnd);
             if (monRect.Width <= 0 || monRect.Height <= 0)
-                throw new InvalidOperationException("Não foi possível determinar o monitor de destino.");
+                throw new InvalidOperationException(Localization.Get("ErrMonitorNotDetermined"));
 
             gpu = GpuContext.Create(useWarp: false);
 

@@ -10,7 +10,30 @@ using FutureFrame.Services;
 
 namespace FutureFrame.ViewModels;
 
-public sealed record OptionItem<T>(T Value, string Label, string Description = "");
+public sealed class OptionItem<T> : INotifyPropertyChanged
+{
+    private readonly string _labelKey;
+    private readonly string? _descriptionKey;
+
+    public T Value { get; }
+    public string Label => Localization.Get(_labelKey);
+    public string Description => string.IsNullOrEmpty(_descriptionKey) ? string.Empty : Localization.Get(_descriptionKey);
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public OptionItem(T value, string labelKey, string? descriptionKey = null)
+    {
+        Value = value;
+        _labelKey = labelKey;
+        _descriptionKey = descriptionKey;
+    }
+
+    public void NotifyLanguageChanged()
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Label)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Description)));
+    }
+}
 
 public sealed class RelayCommand(Action execute, Func<bool>? canExecute = null) : ICommand
 {
@@ -22,6 +45,15 @@ public sealed class RelayCommand(Action execute, Func<bool>? canExecute = null) 
 
 public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 {
+    private enum StatusKind
+    {
+        Ready,
+        CountingDown,
+        Active,
+        ForegroundInvalid,
+        SessionEnded,
+    }
+
     private readonly SettingsStore _store;
     private readonly Dispatcher _dispatcher;
     private readonly DispatcherTimer _countdownTimer;
@@ -35,12 +67,15 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private bool _useForegroundCountdown = true;
     private bool _isRecordingHotkey;
     private int _countdownRemaining;
+    private StatusKind _statusKind = StatusKind.Ready;
+    private string _activeSessionLabel = string.Empty;
+    private bool _hasReceivedStats;
     private string _newProfileName = string.Empty;
     private string _newProfileProcess = string.Empty;
-    private string _statusTitle = "Pronto";
-    private string _statusDetail = "Seleciona uma janela ou usa o atalho global dentro do jogo em modo janela.";
+    private string _statusTitle = string.Empty;
+    private string _statusDetail = string.Empty;
     private string? _errorMessage;
-    private string _telemetryText = "Sem sessão ativa";
+    private string _telemetryText = string.Empty;
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public event Action<Hotkey>? HotkeyChanged;
@@ -51,37 +86,37 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public IReadOnlyList<OptionItem<ScalingType>> ScalingTypes { get; } =
     [
-        new(ScalingType.Fsr, "AMD FSR 1.0 (Recomendado 3D)", "Reconstrói arestas diagonais + nitidez RCAS. Ideal para jogos 3D em qualquer placa gráfica."),
-        new(ScalingType.Nis, "NVIDIA Image Scaling (NIS)", "Filtro direcional de 6 taps da NVIDIA com nitidez adaptativa (suporta até 2× em qualquer GPU)."),
-        new(ScalingType.Integer, "Integer (Pixel-Perfect 2D)", "Multiplica cada píxel por um número inteiro exato (2×, 3×). Perfeito para pixel art, jogos 2D e retro."),
-        new(ScalingType.Bicubic, "Bicubic (Catmull-Rom)", "Interpolação suave de 9 amostras — ótimo equilíbrio para vídeo, anime e interfaces."),
-        new(ScalingType.Bilinear, "Bilinear (Ultra Leve)", "Filtragem linear simples com custo quase nulo na GPU."),
-        new(ScalingType.Nearest, "Nearest Neighbour", "Vizinho mais próximo sem suavização (permite escalas não inteiras)."),
-        new(ScalingType.Off, "Desativado (1:1 Original)", "Mantém o tamanho original centrado — útil se quiseres usar apenas a Geração de Frames."),
+        new(ScalingType.Fsr, "ScalingFsrLabel", "ScalingFsrDesc"),
+        new(ScalingType.Nis, "ScalingNisLabel", "ScalingNisDesc"),
+        new(ScalingType.Integer, "ScalingIntegerLabel", "ScalingIntegerDesc"),
+        new(ScalingType.Bicubic, "ScalingBicubicLabel", "ScalingBicubicDesc"),
+        new(ScalingType.Bilinear, "ScalingBilinearLabel", "ScalingBilinearDesc"),
+        new(ScalingType.Nearest, "ScalingNearestLabel", "ScalingNearestDesc"),
+        new(ScalingType.Off, "ScalingOffLabel", "ScalingOffDesc"),
     ];
 
     public IReadOnlyList<OptionItem<ScaleMode>> ScaleModes { get; } =
     [
-        new(ScaleMode.Fit, "Ajustar ao ecrã (manter proporção)"),
-        new(ScaleMode.Stretch, "Esticar para preencher todo o ecrã"),
-        new(ScaleMode.Custom, "Fator de escala manual (1.0× – 4.0×)"),
+        new(ScaleMode.Fit, "ScaleModeFitLabel"),
+        new(ScaleMode.Stretch, "ScaleModeStretchLabel"),
+        new(ScaleMode.Custom, "ScaleModeCustomLabel"),
     ];
 
     public IReadOnlyList<OptionItem<FrameGenMode>> FrameGenModes { get; } =
     [
-        new(FrameGenMode.Off, "Desativado (Latência mínima)", "Apresenta apenas os frames nativos do jogo sem adicionar latência."),
-        new(FrameGenMode.X2, "2× Optical Flow (Duplica FPS)", "Gera 1 frame intermédio por par real (ex.: 60 → 120 FPS). Melhor equilíbrio qualidade/fluidez."),
-        new(FrameGenMode.X3, "3× Optical Flow (Triplica FPS)", "Gera 2 frames intermédios por par real (ex.: 40 → 120 FPS). Ideal para monitores 120–144 Hz."),
-        new(FrameGenMode.X4, "4× Optical Flow (Quadruplica FPS)", "Gera 3 frames intermédios por par real (ex.: 45 → 180 FPS ou 60 → 240 FPS). Para monitores 144–240 Hz."),
-        new(FrameGenMode.X5, "5× Optical Flow (Quintuplica FPS)", "Gera 4 frames intermédios por par real (ex.: 48 → 240 FPS). Máxima fluidez em monitores 240+ Hz."),
+        new(FrameGenMode.Off, "FrameGenOffLabel", "FrameGenOffDesc"),
+        new(FrameGenMode.X2, "FrameGenX2Label", "FrameGenX2Desc"),
+        new(FrameGenMode.X3, "FrameGenX3Label", "FrameGenX3Desc"),
+        new(FrameGenMode.X4, "FrameGenX4Label", "FrameGenX4Desc"),
+        new(FrameGenMode.X5, "FrameGenX5Label", "FrameGenX5Desc"),
     ];
 
     public IReadOnlyList<OptionItem<HudPosition>> HudPositions { get; } =
     [
-        new(HudPosition.TopLeft, "Canto Superior Esquerdo"),
-        new(HudPosition.TopRight, "Canto Superior Direito"),
-        new(HudPosition.BottomLeft, "Canto Inferior Esquerdo"),
-        new(HudPosition.BottomRight, "Canto Inferior Direito"),
+        new(HudPosition.TopLeft, "HudTopLeftLabel"),
+        new(HudPosition.TopRight, "HudTopRightLabel"),
+        new(HudPosition.BottomLeft, "HudBottomLeftLabel"),
+        new(HudPosition.BottomRight, "HudBottomRightLabel"),
     ];
 
     public RelayCommand RefreshWindowsCommand { get; }
@@ -91,17 +126,20 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public RelayCommand CreateProfileCommand { get; }
     public RelayCommand FillProfileFromWindowCommand { get; }
     public RelayCommand DeleteProfileCommand { get; }
+    public RelayCommand SetPortugueseCommand { get; }
+    public RelayCommand SetEnglishCommand { get; }
 
     public MainViewModel(SettingsStore? store = null, Dispatcher? dispatcher = null)
     {
         _store = store ?? new SettingsStore();
         _dispatcher = dispatcher ?? Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher;
         _appSettings = _store.Load();
+        Localization.Instance.Language = _appSettings.Language;
 
         _defaultProfile = new GameProfile
         {
             Id = GameProfile.DefaultId,
-            Name = "Padrão (Global)",
+            Name = Localization.Get("ProfileDefault"),
             ProcessName = string.Empty,
             AutoScale = false,
             Render = _appSettings.Render,
@@ -111,6 +149,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         foreach (var p in _appSettings.Profiles)
             Profiles.Add(p);
         _selectedProfile = _defaultProfile;
+
+        _statusTitle = Localization.Get("StatusReady");
+        _statusDetail = Localization.Get("StatusDetailReady");
+        _telemetryText = Localization.Get("TelemetryNoSession");
 
         _countdownTimer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Normal, OnCountdownTick, _dispatcher);
         _countdownTimer.Stop();
@@ -122,6 +164,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         CreateProfileCommand = new RelayCommand(CreateProfile);
         FillProfileFromWindowCommand = new RelayCommand(FillProfileFromSelectedWindow);
         DeleteProfileCommand = new RelayCommand(DeleteSelectedProfile, () => !_selectedProfile.IsDefault);
+        SetPortugueseCommand = new RelayCommand(() => SetLanguage(Localization.Portuguese));
+        SetEnglishCommand = new RelayCommand(() => SetLanguage(Localization.English));
+
+        Localization.Instance.LanguageChanged += OnLanguageChanged;
 
         _autoScaleWatcher = new AutoScaleWatcher(
             _dispatcher,
@@ -130,6 +176,74 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _autoScaleWatcher.MatchFound += OnAutoScaleMatch;
 
         RefreshWindows();
+    }
+
+    // ---- Language ----
+
+    public bool IsPortuguese => Localization.Instance.IsPortuguese;
+    public bool IsEnglish => Localization.Instance.IsEnglish;
+
+    public void SetLanguage(string language)
+    {
+        string normalized = Localization.Normalize(language);
+        if (_appSettings.Language != normalized)
+        {
+            _appSettings.Language = normalized;
+            SaveSettings();
+        }
+        Localization.Instance.Language = normalized;
+    }
+
+    private void OnLanguageChanged(string _)
+    {
+        foreach (var item in ScalingTypes) item.NotifyLanguageChanged();
+        foreach (var item in ScaleModes) item.NotifyLanguageChanged();
+        foreach (var item in FrameGenModes) item.NotifyLanguageChanged();
+        foreach (var item in HudPositions) item.NotifyLanguageChanged();
+
+        _defaultProfile.Name = Localization.Get("ProfileDefault");
+        _defaultProfile.NotifyDisplayChanged();
+
+        ApplyStatusText();
+
+        OnPropertyChanged(nameof(IsPortuguese));
+        OnPropertyChanged(nameof(IsEnglish));
+        OnPropertyChanged(nameof(ActionButtonText));
+        OnPropertyChanged(nameof(HotkeyText));
+        OnPropertyChanged(nameof(SelectedScalingDescription));
+        OnPropertyChanged(nameof(SelectedFrameGenDescription));
+        OnPropertyChanged(nameof(SelectedProfile));
+    }
+
+    private void ApplyStatusText()
+    {
+        switch (_statusKind)
+        {
+            case StatusKind.Ready:
+                StatusTitle = Localization.Get("StatusReady");
+                StatusDetail = Localization.Get("StatusDetailReady");
+                TelemetryText = Localization.Get("TelemetryNoSession");
+                break;
+            case StatusKind.CountingDown:
+                StatusTitle = Localization.Format("StatusWaitingFocus", _countdownRemaining);
+                StatusDetail = Localization.Get("StatusDetailCountingDown");
+                break;
+            case StatusKind.Active:
+                StatusTitle = Localization.Get("StatusActive");
+                StatusDetail = _activeSessionLabel;
+                if (!_hasReceivedStats)
+                    TelemetryText = Localization.Get("TelemetryInitializing");
+                break;
+            case StatusKind.ForegroundInvalid:
+                StatusTitle = Localization.Get("StatusReady");
+                StatusDetail = Localization.Get("StatusDetailForegroundInvalid");
+                break;
+            case StatusKind.SessionEnded:
+                StatusTitle = Localization.Get("StatusReady");
+                StatusDetail = Localization.Get("StatusDetailSessionEnded");
+                TelemetryText = Localization.Get("TelemetryNoSession");
+                break;
+        }
     }
 
     // ---- Profiles & Auto-Scale ----
@@ -195,7 +309,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         var w = SelectedWindow ?? Windows.FirstOrDefault();
         if (w == null)
         {
-            ErrorMessage = "Não há nenhuma janela elegível aberta para preencher o perfil.";
+            ErrorMessage = Localization.Get("ErrNoEligibleWindowToFill");
             return;
         }
         NewProfileProcess = GameProfile.NormalizeProcessName(w.ProcessName);
@@ -213,7 +327,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             }
             else
             {
-                ErrorMessage = "Indica o nome do processo do jogo (ex.: eldenring) ou clica em 'Da janela'.";
+                ErrorMessage = Localization.Get("ErrSpecifyProcessName");
                 return;
             }
         }
@@ -224,7 +338,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         if (existing != null)
         {
             SelectedProfile = existing;
-            ErrorMessage = $"Já existe um perfil para '{proc}'. Selecionado para edição.";
+            ErrorMessage = Localization.Format("ErrProfileExists", proc);
             return;
         }
 
@@ -436,7 +550,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     // ---- Hotkey ----
 
-    public string HotkeyText => IsRecordingHotkey ? "Prime combinação... (Esc cancela)" : _appSettings.Hotkey;
+    public string HotkeyText => IsRecordingHotkey ? Localization.Get("HotkeyRecording") : _appSettings.Hotkey;
 
     public bool IsRecordingHotkey
     {
@@ -472,11 +586,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         get
         {
-            if (IsActive) return "Parar Escalonamento";
-            if (IsCountingDown) return $"Cancelar ({_countdownRemaining}s)...";
+            if (IsActive) return Localization.Get("ActionStop");
+            if (IsCountingDown) return Localization.Format("ActionCancelCountdown", _countdownRemaining);
             return UseForegroundCountdown && StartDelaySeconds > 0
-                ? $"Escalar em {StartDelaySeconds}s"
-                : "Escalar Agora";
+                ? Localization.Format("ActionScaleIn", StartDelaySeconds)
+                : Localization.Get("ActionScaleNow");
         }
     }
 
@@ -545,7 +659,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
         else
         {
-            ErrorMessage = "Nenhuma janela elegível em primeiro plano para escalar. Coloca o jogo em modo janela em foco e prime o atalho.";
+            ErrorMessage = Localization.Get("ErrNoForegroundWindow");
         }
     }
 
@@ -563,7 +677,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             if (SelectedWindow == null)
             {
-                ErrorMessage = "Seleciona uma janela da lista ou ativa o modo de janela em foco.";
+                ErrorMessage = Localization.Get("ErrSelectWindowOrFocusMode");
                 return;
             }
             StartSessionFor(SelectedWindow.Hwnd, SelectedWindow.DisplayName, _selectedProfile.Render);
@@ -578,8 +692,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         _countdownRemaining = StartDelaySeconds;
         _countdownTimer.Start();
-        StatusTitle = $"A aguardar foco ({_countdownRemaining}s)...";
-        StatusDetail = "Alterna agora para a janela do jogo que queres escalar.";
+        _statusKind = StatusKind.CountingDown;
+        ApplyStatusText();
         NotifyStateChanged();
     }
 
@@ -588,7 +702,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _countdownRemaining--;
         if (_countdownRemaining > 0)
         {
-            StatusTitle = $"A aguardar foco ({_countdownRemaining}s)...";
+            StatusTitle = Localization.Format("StatusWaitingFocus", _countdownRemaining);
             OnPropertyChanged(nameof(ActionButtonText));
             return;
         }
@@ -607,9 +721,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
         else
         {
-            StatusTitle = "Pronto";
-            StatusDetail = "A janela em primeiro plano é o próprio FutureFrame ou o Ambiente de Trabalho.";
-            ErrorMessage = "Não foi detetada uma janela válida em foco ao fim da contagem. Alterna para o jogo durante a contagem ou escolhe a janela diretamente na lista.";
+            _statusKind = StatusKind.ForegroundInvalid;
+            ApplyStatusText();
+            ErrorMessage = Localization.Get("ErrNoValidForegroundAfterCountdown");
             NotifyStateChanged();
         }
     }
@@ -623,9 +737,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _session.StatsUpdated += OnStatsUpdated;
         _session.SessionEnded += OnSessionEnded;
 
-        StatusTitle = "Escalonamento Ativo";
-        StatusDetail = label;
-        TelemetryText = "A inicializar captura Direct3D 11...";
+        _hasReceivedStats = false;
+        _activeSessionLabel = label;
+        _statusKind = StatusKind.Active;
+        ApplyStatusText();
         NotifyStateChanged();
         ActiveStateChanged?.Invoke(true, label);
     }
@@ -645,9 +760,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             existing.Dispose();
         }
 
-        StatusTitle = "Pronto";
-        StatusDetail = "Seleciona uma janela ou usa o atalho global dentro do jogo em modo janela.";
-        TelemetryText = "Sem sessão ativa";
+        _hasReceivedStats = false;
+        _activeSessionLabel = string.Empty;
+        _statusKind = StatusKind.Ready;
+        ApplyStatusText();
         NotifyStateChanged();
         ActiveStateChanged?.Invoke(false, null);
     }
@@ -657,6 +773,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _dispatcher.BeginInvoke(() =>
         {
             if (!IsActive) return;
+            _hasReceivedStats = true;
             string ft = ShowFrametime && stats.FrametimeMs > 0 ? $" ({stats.FrametimeMs:0.0} ms)" : string.Empty;
             int mult = stats.FrameGen.Multiplier();
             TelemetryText = mult > 1
@@ -675,9 +792,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             if (!string.IsNullOrWhiteSpace(error))
                 ErrorMessage = error;
 
-            StatusTitle = "Pronto";
-            StatusDetail = "Sessão terminada.";
-            TelemetryText = "Sem sessão ativa";
+            _hasReceivedStats = false;
+            _activeSessionLabel = string.Empty;
+            _statusKind = StatusKind.SessionEnded;
+            ApplyStatusText();
             NotifyStateChanged();
             ActiveStateChanged?.Invoke(false, null);
         });
@@ -744,6 +862,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public void Dispose()
     {
+        Localization.Instance.LanguageChanged -= OnLanguageChanged;
         _autoScaleWatcher.Dispose();
         _countdownTimer.Stop();
         var s = Interlocked.Exchange(ref _session, null);

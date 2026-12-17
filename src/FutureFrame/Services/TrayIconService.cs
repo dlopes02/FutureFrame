@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
+using FutureFrame.Core;
 using Forms = System.Windows.Forms;
 
 namespace FutureFrame.Services;
@@ -31,9 +32,13 @@ public sealed class TrayIconService : IDisposable
     }
 
     private readonly Forms.NotifyIcon _notifyIcon;
+    private readonly Forms.ToolStripMenuItem _openItem;
     private readonly Forms.ToolStripMenuItem _toggleItem;
+    private readonly Forms.ToolStripMenuItem _exitItem;
     private readonly Icon _idleIcon;
     private readonly Icon _activeIcon;
+    private bool _isActive;
+    private string? _activeTarget;
     private bool _balloonShown;
     private bool _disposed;
 
@@ -56,54 +61,65 @@ public sealed class TrayIconService : IDisposable
             Padding = new Forms.Padding(4),
         };
 
-        var openItem = new Forms.ToolStripMenuItem("Abrir FutureFrame")
+        _openItem = new Forms.ToolStripMenuItem(Localization.Get("TrayOpen"))
         {
             ForeColor = Color.FromArgb(241, 245, 249),
             Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
             Padding = new Forms.Padding(8, 4, 8, 4),
         };
-        openItem.Click += (_, _) => OpenRequested?.Invoke();
+        _openItem.Click += (_, _) => OpenRequested?.Invoke();
 
-        _toggleItem = new Forms.ToolStripMenuItem("Iniciar Escalonamento")
+        _toggleItem = new Forms.ToolStripMenuItem(Localization.Get("TrayStartScaling"))
         {
             ForeColor = Color.FromArgb(56, 189, 248),
             Padding = new Forms.Padding(8, 4, 8, 4),
         };
         _toggleItem.Click += (_, _) => ToggleScalingRequested?.Invoke();
 
-        var exitItem = new Forms.ToolStripMenuItem("Sair do FutureFrame")
+        _exitItem = new Forms.ToolStripMenuItem(Localization.Get("TrayExit"))
         {
             ForeColor = Color.FromArgb(248, 113, 113),
             Padding = new Forms.Padding(8, 4, 8, 4),
         };
-        exitItem.Click += (_, _) => ExitRequested?.Invoke();
+        _exitItem.Click += (_, _) => ExitRequested?.Invoke();
 
-        menu.Items.Add(openItem);
+        menu.Items.Add(_openItem);
         menu.Items.Add(_toggleItem);
         menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add(exitItem);
+        menu.Items.Add(_exitItem);
 
         _notifyIcon = new Forms.NotifyIcon
         {
             Icon = _idleIcon,
-            Text = "FutureFrame — Pronto",
+            Text = Localization.Get("TrayReady"),
             ContextMenuStrip = menu,
             Visible = true,
         };
         _notifyIcon.DoubleClick += (_, _) => OpenRequested?.Invoke();
+        Localization.Instance.LanguageChanged += OnLanguageChanged;
+    }
+
+    private void OnLanguageChanged(string _)
+    {
+        if (_disposed) return;
+        _openItem.Text = Localization.Get("TrayOpen");
+        _exitItem.Text = Localization.Get("TrayExit");
+        UpdateState(_isActive, _activeTarget);
     }
 
     public void UpdateState(bool isActive, string? activeTarget = null)
     {
         if (_disposed) return;
 
+        _isActive = isActive;
+        _activeTarget = activeTarget;
         _notifyIcon.Icon = isActive ? _activeIcon : _idleIcon;
-        _toggleItem.Text = isActive ? "Parar Escalonamento" : "Iniciar Escalonamento";
+        _toggleItem.Text = Localization.Get(isActive ? "TrayStopScaling" : "TrayStartScaling");
         _toggleItem.ForeColor = isActive ? Color.FromArgb(74, 222, 128) : Color.FromArgb(56, 189, 248);
 
         string tip = isActive && !string.IsNullOrWhiteSpace(activeTarget)
-            ? $"FutureFrame — Ativo: {activeTarget}"
-            : (isActive ? "FutureFrame — Escalonamento Ativo" : "FutureFrame — Em segundo plano");
+            ? Localization.Format("TrayActiveTarget", activeTarget)
+            : Localization.Get(isActive ? "TrayActive" : "TrayBackground");
         _notifyIcon.Text = tip.Length > 63 ? tip[..63] : tip;
     }
 
@@ -114,7 +130,7 @@ public sealed class TrayIconService : IDisposable
         _notifyIcon.ShowBalloonTip(
             2500,
             "FutureFrame",
-            "A app continua ativa junto ao relógio (atalho global e Auto-Scale ligados). Clica com o botão direito no ícone para sair.",
+            Localization.Get("TrayBalloonText"),
             Forms.ToolTipIcon.Info);
     }
 
@@ -192,6 +208,7 @@ public sealed class TrayIconService : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        Localization.Instance.LanguageChanged -= OnLanguageChanged;
         _notifyIcon.Visible = false;
         _notifyIcon.ContextMenuStrip?.Dispose();
         _notifyIcon.Dispose();

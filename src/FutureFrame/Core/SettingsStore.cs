@@ -1,11 +1,14 @@
+using System.ComponentModel;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace FutureFrame.Core;
 
 /// <summary>Per-game configuration matched by executable process name (without .exe).</summary>
-public sealed class GameProfile
+public sealed class GameProfile : INotifyPropertyChanged
 {
+    public event PropertyChangedEventHandler? PropertyChanged;
+
     public const string DefaultId = "default";
 
     public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
@@ -20,8 +23,14 @@ public sealed class GameProfile
 
     [JsonIgnore]
     public string DisplayLabel => IsDefault
-        ? "Padrão (Global)"
+        ? Localization.Get("ProfileDefault")
         : (AutoScale ? $"{Name} ({ProcessName}) • Auto" : $"{Name} ({ProcessName})");
+
+    public void NotifyDisplayChanged()
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Name)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DisplayLabel)));
+    }
 
     public static string NormalizeProcessName(string? raw)
     {
@@ -37,7 +46,7 @@ public sealed class GameProfile
         if (string.IsNullOrWhiteSpace(Id)) Id = Guid.NewGuid().ToString("N")[..8];
         ProcessName = NormalizeProcessName(ProcessName);
         if (string.IsNullOrWhiteSpace(Name))
-            Name = IsDefault ? "Padrão (Global)" : (string.IsNullOrEmpty(ProcessName) ? "Perfil" : ProcessName);
+            Name = IsDefault ? Localization.Get("ProfileDefault") : (string.IsNullOrEmpty(ProcessName) ? Localization.Get("ProfileFallbackName") : ProcessName);
         Render = AppSettings.NormalizeRender(Render);
         return this;
     }
@@ -57,6 +66,7 @@ public sealed class AppSettings
     public bool MinimizeToTrayOnClose { get; set; } = true;
     public bool StartMinimized { get; set; } = false;
     public bool AutoScaleEnabled { get; set; } = true;
+    public string Language { get; set; } = Localization.Portuguese;
 
     internal static RenderSettings NormalizeRender(RenderSettings? render)
     {
@@ -84,6 +94,7 @@ public sealed class AppSettings
             .ToList();
         if (!Core.Hotkey.TryParse(Hotkey, out _)) Hotkey = Core.Hotkey.Default.ToString();
         StartDelaySeconds = Math.Clamp(StartDelaySeconds, 0, 30);
+        Language = Localization.Normalize(Language);
         return this;
     }
 }

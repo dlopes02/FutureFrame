@@ -171,4 +171,36 @@ public class CoreLogicTests
             if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
         }
     }
+
+    [Fact]
+    public void Localization_AllKeysMatchBetweenPortugueseAndEnglish()
+    {
+        var ptKeys = Localization.PtStrings.Keys.OrderBy(k => k).ToList();
+        var enKeys = Localization.EnStrings.Keys.OrderBy(k => k).ToList();
+
+        Assert.Equal(ptKeys, enKeys);
+        Assert.All(Localization.PtStrings.Values, v => Assert.False(string.IsNullOrWhiteSpace(v)));
+        Assert.All(Localization.EnStrings.Values, v => Assert.False(string.IsNullOrWhiteSpace(v)));
+    }
+
+    [Fact]
+    public void SettingsStore_PersistsAndNormalizesLanguage()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "FutureFrameLang_" + Guid.NewGuid().ToString("N"));
+        string path = Path.Combine(dir, "settings.json");
+        try
+        {
+            var store = new SettingsStore(path);
+
+            store.Save(new AppSettings { Language = "EN" });
+            Assert.Equal("en", store.Load().Language);
+
+            store.Save(new AppSettings { Language = "fr" });
+            Assert.Equal("pt", store.Load().Language);
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        }
+    }
 }
