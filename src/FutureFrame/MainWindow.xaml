@@ -102,81 +102,101 @@
                 <!-- Primary Action CTA + Language Switcher + Shortcut Badge -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                     <!-- PT / EN Language Pill Switcher -->
-                    <Border Background="#0B111E"
-                            BorderBrush="#1F304D"
-                            BorderThickness="1"
-                            CornerRadius="8"
-                            Padding="3"
-                            Margin="0,0,10,0"
+                    <Border Background="#0E172A"
+                            BorderBrush="#2E548A"
+                            BorderThickness="1.2"
+                            CornerRadius="9"
+                            Padding="6,4"
+                            Margin="0,0,22,0"
                             VerticalAlignment="Center"
                             AutomationProperties.Name="{Binding [LangSwitcherAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}">
-                        <StackPanel Orientation="Horizontal">
-                            <Button Content="PT"
-                                    Command="{Binding SetPortugueseCommand}"
-                                    ToolTip="{Binding [LangPtTooltip], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                    Cursor="Hand"
-                                    FontSize="11.5"
-                                    Padding="9,5"
-                                    BorderThickness="0">
-                                <Button.Style>
-                                    <Style TargetType="Button">
-                                        <Setter Property="Background" Value="Transparent" />
-                                        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
-                                        <Setter Property="FontWeight" Value="SemiBold" />
-                                        <Setter Property="Template">
-                                            <Setter.Value>
-                                                <ControlTemplate TargetType="Button">
-                                                    <Border Background="{TemplateBinding Background}"
-                                                            CornerRadius="6"
-                                                            Padding="{TemplateBinding Padding}">
-                                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                    </Border>
-                                                </ControlTemplate>
-                                            </Setter.Value>
-                                        </Setter>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsPortuguese}" Value="True">
-                                                <Setter Property="Background" Value="#173254" />
-                                                <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
-                                                <Setter Property="FontWeight" Value="Bold" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Button.Style>
-                            </Button>
-                            <Button Content="EN"
-                                    Command="{Binding SetEnglishCommand}"
-                                    ToolTip="{Binding [LangEnTooltip], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                    Cursor="Hand"
-                                    FontSize="11.5"
-                                    Padding="9,5"
-                                    BorderThickness="0">
-                                <Button.Style>
-                                    <Style TargetType="Button">
-                                        <Setter Property="Background" Value="Transparent" />
-                                        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
-                                        <Setter Property="FontWeight" Value="SemiBold" />
-                                        <Setter Property="Template">
-                                            <Setter.Value>
-                                                <ControlTemplate TargetType="Button">
-                                                    <Border Background="{TemplateBinding Background}"
-                                                            CornerRadius="6"
-                                                            Padding="{TemplateBinding Padding}">
-                                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                    </Border>
-                                                </ControlTemplate>
-                                            </Setter.Value>
-                                        </Setter>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsEnglish}" Value="True">
-                                                <Setter Property="Background" Value="#173254" />
-                                                <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
-                                                <Setter Property="FontWeight" Value="Bold" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Button.Style>
-                            </Button>
+                        <StackPanel>
+                            <TextBlock Text="{Binding [LangBadgeLabel], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       FontSize="9.5"
+                                       FontWeight="Bold"
+                                       HorizontalAlignment="Center"
+                                       Margin="0,0,0,3" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                <Button Content="PT"
+                                        Command="{Binding SetPortugueseCommand}"
+                                        ToolTip="{Binding [LangPtTooltip], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                                        Cursor="Hand"
+                                        FontSize="11.5"
+                                        Padding="10,3"
+                                        BorderThickness="0">
+                                    <Button.Style>
+                                        <Style TargetType="Button">
+                                            <Setter Property="Background" Value="Transparent" />
+                                            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                                            <Setter Property="Opacity" Value="0.72" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="Button">
+                                                        <Border Background="{TemplateBinding Background}"
+                                                                CornerRadius="5"
+                                                                Padding="{TemplateBinding Padding}">
+                                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                        </Border>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                            <Style.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter Property="Background" Value="#1B2E4B" />
+                                                    <Setter Property="Opacity" Value="1.0" />
+                                                </Trigger>
+                                                <DataTrigger Binding="{Binding IsPortuguese}" Value="True">
+                                                    <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+                                                    <Setter Property="Foreground" Value="#06121D" />
+                                                    <Setter Property="Opacity" Value="1.0" />
+                                                    <Setter Property="FontWeight" Value="Bold" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                                <Button Content="EN"
+                                        Command="{Binding SetEnglishCommand}"
+                                        ToolTip="{Binding [LangEnTooltip], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                                        Cursor="Hand"
+                                        FontSize="11.5"
+                                        Padding="10,3"
+                                        BorderThickness="0">
+                                    <Button.Style>
+                                        <Style TargetType="Button">
+                                            <Setter Property="Background" Value="Transparent" />
+                                            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                                            <Setter Property="Opacity" Value="0.72" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="Button">
+                                                        <Border Background="{TemplateBinding Background}"
+                                                                CornerRadius="5"
+                                                                Padding="{TemplateBinding Padding}">
+                                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                        </Border>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                            <Style.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter Property="Background" Value="#1B2E4B" />
+                                                    <Setter Property="Opacity" Value="1.0" />
+                                                </Trigger>
+                                                <DataTrigger Binding="{Binding IsEnglish}" Value="True">
+                                                    <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+                                                    <Setter Property="Foreground" Value="#06121D" />
+                                                    <Setter Property="Opacity" Value="1.0" />
+                                                    <Setter Property="FontWeight" Value="Bold" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                            </StackPanel>
                         </StackPanel>
                     </Border>
 
