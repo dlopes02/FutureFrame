@@ -1,6 +1,6 @@
 # Arquitetura do FutureFrame
 
-O **FutureFrame** captura qualquer janela no Windows através de `Windows.Graphics.Capture`, processa *upscaling* espacial e geração de frames (2×–5×) inteiramente em GPU via **Direct3D 11** (com aceleração de hardware **NVIDIA Optical Flow Accelerator** opcional), e apresenta o resultado num *overlay* `DXGI Flip-Model` *click-through* de ecrã inteiro.
+O **FutureFrame** captura qualquer janela no Windows através de `Windows.Graphics.Capture`, processa *upscaling* espacial e geração de frames (2×–5× e Adaptativa) inteiramente em GPU via **Direct3D 11** (com aceleração de hardware **NVIDIA Optical Flow Accelerator** opcional), e apresenta o resultado num *overlay* `DXGI Flip-Model` composto via **DirectComposition** *click-through* de ecrã inteiro.
 
 ## Pipeline de Captura, Frame Generation e Upscaling
 
@@ -8,7 +8,7 @@ O **FutureFrame** captura qualquer janela no Windows através de `Windows.Graphi
 flowchart LR
     WGC["Windows.Graphics.Capture\n(Direct3D11CaptureFramePool)"] --> Crop["Recorte da Área Cliente\n(CopySubresourceRegion)"]
     Crop --> Hist["Ring Buffer GPU\n(Frame N-1 & Frame N)"]
-    Hist --> FG{"Frame Gen 2×–5×?"}
+    Hist --> FG{"Frame Gen 2×–5× / Adaptativo?"}
     FG -- "NVIDIA OFA (RTX)" --> NvOf["Hardware OFA D3D11\n(nvofapi64.dll 4×4 S10.5)"]
     FG -- "HLSL Qualidade / Leve" --> Pyr["Pirâmides de Luminância\n(1/4 ou 1/8 R16_Float)"]
     Pyr --> Cut["Deteção Scene-Cut\n(1×1 L2 Diff)"]
@@ -25,8 +25,8 @@ flowchart LR
 
 ## Isolamento do Overlay (Zero Loop de Feedback)
 
-A janela de apresentação (`OverlayWindow`) combina três mecanismos nativos do Win32 / DWM:
-1. **`WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_NOACTIVATE | WS_EX_TOPMOST`**: todos os cliques de rato e entradas de teclado atravessam o *overlay* diretamente para o jogo por baixo sem nunca roubar o foco.
+A janela de apresentação (`OverlayWindow` + `DirectCompositionHost`) combina três mecanismos nativos do Win32 / DWM:
+1. **`WS_EX_NOREDIRECTIONBITMAP | WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_NOACTIVATE | WS_EX_TOPMOST`**: todos os cliques de rato e entradas de teclado atravessam o *overlay* diretamente para o jogo por baixo sem nunca roubar o foco, mantendo suporte a Hardware Independent Flip / MPO via DirectComposition.
 2. **`SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE)`**: instrui o compositor DWM a excluir o *overlay* de qualquer sessão `Windows.Graphics.Capture`, impedindo o efeito de "espelho infinito".
 3. **`MaximumFrameLatency = 1` + `DXGI_SWAP_EFFECT_FLIP_DISCARD` + `AllowTearing`**: minimiza a latência de apresentação e permite taxas de atualização variáveis (VRR / FreeSync / G-Sync) quando o VSync está desligado.
 
@@ -41,10 +41,10 @@ Quando o modo **2×–5×** ou **Adaptativo (Alvo de FPS)** está ativo e um nov
 ## Estrutura de Pastas
 
 - `src/FutureFrame/Capture/` — Interop COM/WinRT (`IGraphicsCaptureItemInterop`, `IDirect3DDxgiInterfaceAccess`), `WindowCapture` e `WindowEnumerator`.
-- `src/FutureFrame/Core/` — Modelos imutáveis (`RenderSettings`), geometria (`ScalingMath`), parsing de `Hotkey`, contadores `FpsCounter` / `FrameIntervalEstimator`, `AdaptiveFramePacer` e persistência JSON (`SettingsStore`).
+- `src/FutureFrame/Core/` — Modelos imutáveis (`RenderSettings`), geometria (`ScalingMath`), parsing de `Hotkey`, contadores `FpsCounter` / `FrameIntervalEstimator`, `AdaptiveFramePacer`, localização PT/EN (`Localization`) e persistência JSON (`SettingsStore`).
 - `src/FutureFrame/Interop/` — P/Invokes Win32, DWM, WinMM e Magnification API (`Native`).
-- `src/FutureFrame/Rendering/` — `GpuContext`, `RenderTexture`, `Scaler`, `FrameInterpolator`, `NvidiaOpticalFlow`, `HudRenderer` e `OverlayWindow`.
-- `src/FutureFrame/Services/` — `ScalingSession` (thread de renderização dedicada), `GlobalHotkeyService` e `CursorGuard`.
-- `src/FutureFrame/Shaders/` — Shaders HLSL (`Common.hlsl`, `Scale.hlsl`, `Fsr.hlsl`, `FrameGen.hlsl`) embutidos no binário.
+- `src/FutureFrame/Rendering/` — `GpuContext`, `RenderTexture`, `Scaler`, `NisResources` / `NisCoefficients`, `FrameInterpolator`, `NvidiaOpticalFlow`, `HudRenderer`, `DirectCompositionHost` e `OverlayWindow`.
+- `src/FutureFrame/Services/` — `ScalingSession` (thread de renderização dedicada), `GlobalHotkeyService`, `CursorGuard`, `AutoScaleWatcher` e `TrayIconService`.
+- `src/FutureFrame/Shaders/` — Shaders HLSL (`Common.hlsl`, `Scale.hlsl`, `Fsr.hlsl`, `Nis.hlsl`, `FrameGen.hlsl`) embutidos no binário.
 - `src/FutureFrame/ViewModels/` & `Themes/` — Interface WPF MVVM com tema escuro responsivo.
 - `tests/FutureFrame.Tests/` — Testes unitários, testes de GPU em D3D11 WARP e testes de integração.

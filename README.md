@@ -33,10 +33,11 @@ Inspirado no *Lossless Scaling*, o **FutureFrame** permite correr jogos ou aplic
 - **System Tray (Barra de Tarefas)**:
   - Fechar a janela no **X** minimiza o FutureFrame para o ícone junto ao relógio do Windows (mantendo o atalho global e o Auto-Scale ativos em segundo plano), com menu rápido (*Abrir*, *Iniciar/Parar*, *Sair*) e opção de iniciar minimizado.
 - **Overlay Click-Through & Controlo de Cursor**:
-  - Janela `DXGI FlipDiscard` *topmost* transparente a eventos de rato/teclado (`WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_NOACTIVATE`) com suporte a VRR/*tearing* quando VSync está desligado.
+  - Janela `DXGI FlipDiscard` composta via **DirectComposition** *topmost* transparente a eventos de rato/teclado (`WS_EX_NOREDIRECTIONBITMAP | WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_NOACTIVATE`) com suporte a Hardware Independent Flip e VRR/*tearing* quando VSync está desligado.
   - **HUD Direct2D/DirectWrite personalizável** com FPS reais → finais, **frametime em milissegundos (`ms`)**, algoritmo/escala e escolha de **qualquer um dos 4 cantos do ecrã**.
   - Opções para capturar cursor, confinar o cursor à área do jogo (*Clip Cursor*) e ocultar o cursor nativo com reposição automática garantida (`CursorGuard`).
-- **Interface WPF Escura & Atalho Global**:
+- **Interface WPF Escura, Idioma PT/EN & Atalho Global**:
+  - Alternância de idioma **Português / Inglês (PT/EN)** em tempo real na barra superior.
   - Modo de contagem decrescente automática (clica em **Escalar**, alterna para o jogo e o FutureFrame bloqueia na janela em foco) ou seleção direta de janela.
   - Atalho global configurável (por omissão `Ctrl+Alt+S`) para iniciar/parar dentro do jogo.
   - Alterações de algoritmo, nitidez, VSync e HUD aplicadas **em tempo real** sem reiniciar a sessão.
@@ -65,7 +66,7 @@ Inspirado no *Lossless Scaling*, o **FutureFrame** permite correr jogos ou aplic
 2. Abre o **FutureFrame** e escolhe:
    - **Algoritmo**: `AMD FSR 1.0` para jogos 3D modernos, ou `Integer (Pixel-Perfect)` para jogos 2D / *pixel art*.
    - **Nitidez (RCAS)**: ajusta ao teu gosto (ex.: `50%`).
-   - **Geração de Frames**: `2× Optical Flow` se quiseres duplicar a taxa de frames, ou `Desativado` para latência mínima.
+   - **Geração de Frames**: `2×`–`5×` para multiplicar a taxa de frames, `Adaptativo` para manter um alvo fixo de FPS (30–560 FPS), ou `Desativado` para latência mínima.
 3. Ativa o escalonamento de uma de duas formas:
    - **Atalho Global (mais prático)**: entra no jogo e prime **`Ctrl+Alt+S`** para ativar (e volta a premir `Ctrl+Alt+S` para parar).
    - **Contagem Decrescente**: clica em **Escalar em 5s** no FutureFrame e alterna (`Alt+Tab`) para a janela do jogo.
@@ -98,7 +99,7 @@ dotnet publish src/FutureFrame/FutureFrame.csproj -c Release -r win-x64 --self-c
 
 ## Arquitetura
 
-Consulta [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) para detalhes sobre o pipeline de shaders HLSL, a cadência temporal de geração de frames 2× e o modelo de *threading* Direct3D 11 / DXGI.
+Consulta [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) para detalhes sobre o pipeline de shaders HLSL, a cadência temporal de geração de frames 2×–5× e Adaptativa, e o modelo de *threading* Direct3D 11 / DXGI.
 
 ---
 
