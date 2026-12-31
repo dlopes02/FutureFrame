@@ -90,10 +90,10 @@ public sealed class HudRenderer : IDisposable
                 new PixelFormat(Format.B8G8R8A8_UNorm, AlphaMode.Premultiplied),
                 96f, 96f, RenderTargetUsage.None, FeatureLevel.Default);
             _d2dTarget = _d2dFactory.CreateDxgiSurfaceRenderTarget(surface, props);
-            _bgBrush = _d2dTarget.CreateSolidColorBrush(new Color4(0.04f, 0.07f, 0.13f, 0.86f));
-            _borderBrush = _d2dTarget.CreateSolidColorBrush(new Color4(0.22f, 0.74f, 0.97f, 0.70f));
-            _dotBrush = _d2dTarget.CreateSolidColorBrush(new Color4(0.13f, 0.77f, 0.37f, 1.0f));
-            _textBrush = _d2dTarget.CreateSolidColorBrush(new Color4(0.94f, 0.97f, 1.0f, 1.0f));
+            _bgBrush = _d2dTarget.CreateSolidColorBrush(new Color4(0.08f, 0.09f, 0.10f, 0.86f));
+            _borderBrush = _d2dTarget.CreateSolidColorBrush(new Color4(1.0f, 0.42f, 0.42f, 0.70f));
+            _dotBrush = _d2dTarget.CreateSolidColorBrush(new Color4(0.31f, 0.80f, 0.77f, 1.0f));
+            _textBrush = _d2dTarget.CreateSolidColorBrush(new Color4(1.0f, 1.0f, 1.0f, 1.0f));
         }
 
         _badgeWidth = w;
