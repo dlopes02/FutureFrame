@@ -18,17 +18,17 @@ public sealed class TrayIconService : IDisposable
 
     private sealed class DarkMenuColors : Forms.ProfessionalColorTable
     {
-        public override Color ToolStripDropDownBackground => Color.FromArgb(34, 39, 44);
-        public override Color ImageMarginGradientBegin => Color.FromArgb(34, 39, 44);
-        public override Color ImageMarginGradientMiddle => Color.FromArgb(34, 39, 44);
-        public override Color ImageMarginGradientEnd => Color.FromArgb(34, 39, 44);
-        public override Color MenuBorder => Color.FromArgb(74, 84, 93);
-        public override Color MenuItemBorder => Color.FromArgb(255, 107, 107);
-        public override Color MenuItemSelected => Color.FromArgb(74, 48, 52);
-        public override Color MenuItemSelectedGradientBegin => Color.FromArgb(74, 48, 52);
-        public override Color MenuItemSelectedGradientEnd => Color.FromArgb(74, 48, 52);
-        public override Color SeparatorDark => Color.FromArgb(58, 66, 74);
-        public override Color SeparatorLight => Color.FromArgb(58, 66, 74);
+        public override Color ToolStripDropDownBackground => Color.FromArgb(27, 50, 48);
+        public override Color ImageMarginGradientBegin => Color.FromArgb(27, 50, 48);
+        public override Color ImageMarginGradientMiddle => Color.FromArgb(27, 50, 48);
+        public override Color ImageMarginGradientEnd => Color.FromArgb(27, 50, 48);
+        public override Color MenuBorder => Color.FromArgb(48, 97, 93);
+        public override Color MenuItemBorder => Color.FromArgb(235, 192, 77);
+        public override Color MenuItemSelected => Color.FromArgb(57, 100, 88);
+        public override Color MenuItemSelectedGradientBegin => Color.FromArgb(57, 100, 88);
+        public override Color MenuItemSelectedGradientEnd => Color.FromArgb(57, 100, 88);
+        public override Color SeparatorDark => Color.FromArgb(43, 86, 82);
+        public override Color SeparatorLight => Color.FromArgb(43, 86, 82);
     }
 
     private readonly Forms.NotifyIcon _notifyIcon;
@@ -55,15 +55,15 @@ public sealed class TrayIconService : IDisposable
         {
             Renderer = new Forms.ToolStripProfessionalRenderer(new DarkMenuColors()),
             ShowImageMargin = false,
-            BackColor = Color.FromArgb(34, 39, 44),
-            ForeColor = Color.FromArgb(255, 255, 255),
+            BackColor = Color.FromArgb(27, 50, 48),
+            ForeColor = Color.FromArgb(243, 247, 245),
             Font = new Font("Segoe UI", 9.5f, FontStyle.Regular),
             Padding = new Forms.Padding(4),
         };
 
         _openItem = new Forms.ToolStripMenuItem(Localization.Get("TrayOpen"))
         {
-            ForeColor = Color.FromArgb(255, 255, 255),
+            ForeColor = Color.FromArgb(243, 247, 245),
             Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
             Padding = new Forms.Padding(8, 4, 8, 4),
         };
@@ -71,14 +71,14 @@ public sealed class TrayIconService : IDisposable
 
         _toggleItem = new Forms.ToolStripMenuItem(Localization.Get("TrayStartScaling"))
         {
-            ForeColor = Color.FromArgb(255, 107, 107),
+            ForeColor = Color.FromArgb(235, 192, 77),
             Padding = new Forms.Padding(8, 4, 8, 4),
         };
         _toggleItem.Click += (_, _) => ToggleScalingRequested?.Invoke();
 
         _exitItem = new Forms.ToolStripMenuItem(Localization.Get("TrayExit"))
         {
-            ForeColor = Color.FromArgb(255, 154, 150),
+            ForeColor = Color.FromArgb(240, 138, 142),
             Padding = new Forms.Padding(8, 4, 8, 4),
         };
         _exitItem.Click += (_, _) => ExitRequested?.Invoke();
@@ -115,7 +115,7 @@ public sealed class TrayIconService : IDisposable
         _activeTarget = activeTarget;
         _notifyIcon.Icon = isActive ? _activeIcon : _idleIcon;
         _toggleItem.Text = Localization.Get(isActive ? "TrayStopScaling" : "TrayStartScaling");
-        _toggleItem.ForeColor = isActive ? Color.FromArgb(78, 205, 196) : Color.FromArgb(255, 107, 107);
+        _toggleItem.ForeColor = isActive ? Color.FromArgb(127, 216, 180) : Color.FromArgb(235, 192, 77);
 
         string tip = isActive && !string.IsNullOrWhiteSpace(activeTarget)
             ? Localization.Format("TrayActiveTarget", activeTarget)
@@ -144,13 +144,13 @@ public sealed class TrayIconService : IDisposable
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             g.Clear(Color.Transparent);
 
-            Color primary = active ? Color.FromArgb(78, 205, 196) : Color.FromArgb(255, 107, 107);
-            Color secondary = active ? Color.FromArgb(58, 154, 147) : Color.FromArgb(78, 205, 196);
-            Color highlight = active ? Color.FromArgb(255, 255, 255) : Color.FromArgb(255, 255, 255);
+            Color primary = active ? Color.FromArgb(127, 216, 180) : Color.FromArgb(235, 192, 77);
+            Color secondary = active ? Color.FromArgb(74, 143, 123) : Color.FromArgb(127, 216, 180);
+            Color highlight = active ? Color.FromArgb(243, 247, 245) : Color.FromArgb(243, 247, 245);
 
             using var bgPath = RoundedRect(new RectangleF(1.5f, 1.5f, 29f, 29f), 7f);
             using var bgBrush = new LinearGradientBrush(new PointF(0, 0), new PointF(sz, sz),
-                Color.FromArgb(29, 33, 37), Color.FromArgb(52, 59, 67));
+                Color.FromArgb(16, 32, 31), Color.FromArgb(40, 80, 76));
             using var borderPen = new Pen(primary, 1.8f);
             g.FillPath(bgBrush, bgPath);
             g.DrawPath(borderPen, bgPath);

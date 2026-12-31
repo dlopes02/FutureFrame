@@ -24,7 +24,7 @@
         <!-- 1. HERO HEADER BAR -->
         <Border Grid.Row="0"
                 Background="{StaticResource HeroCardBrush}"
-                BorderBrush="#3F4850"
+                BorderBrush="#335857"
                 BorderThickness="1"
                 CornerRadius="14"
                 Padding="18,14"
@@ -40,23 +40,23 @@
                 <Border Grid.Column="0"
                         Width="46" Height="46"
                         CornerRadius="12"
-                        BorderBrush="#FF6B6B"
+                        BorderBrush="#EBC04D"
                         BorderThickness="1.5"
                         Margin="0,0,14,0"
                         VerticalAlignment="Center">
                     <Border.Background>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                            <GradientStop Color="#1D2125" Offset="0" />
-                            <GradientStop Color="#343B43" Offset="1" />
+                            <GradientStop Color="#10201F" Offset="0" />
+                            <GradientStop Color="#28504C" Offset="1" />
                         </LinearGradientBrush>
                     </Border.Background>
                     <Canvas Width="36" Height="36" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Rectangle Canvas.Left="4" Canvas.Top="13" Width="17" Height="17" RadiusX="4" RadiusY="4"
-                                   Stroke="#4ECDC4" StrokeThickness="1.8" Fill="#284ECDC4" />
+                                   Stroke="#7FD8B4" StrokeThickness="1.8" Fill="#287FD8B4" />
                         <Rectangle Canvas.Left="12" Canvas.Top="5" Width="19" Height="19" RadiusX="4.5" RadiusY="4.5"
-                                   Stroke="#FF6B6B" StrokeThickness="2" Fill="#44FF6B6B" />
+                                   Stroke="#EBC04D" StrokeThickness="2" Fill="#44EBC04D" />
                         <Path Data="M 17,19 L 26,10 M 20.5,9.8 L 26.2,9.8 L 26.2,15.5"
-                              Stroke="#FFFFFF" StrokeThickness="2.2"
+                              Stroke="#F3F7F5" StrokeThickness="2.2"
                               StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
                     </Canvas>
                 </Border>
@@ -69,8 +69,8 @@
                                    FontSize="21"
                                    FontWeight="Bold"
                                    VerticalAlignment="Center" />
-                        <Border Background="#3B2A2D"
-                                BorderBrush="#8A4A4C"
+                        <Border Background="#2D4F47"
+                                BorderBrush="#518B77"
                                 BorderThickness="1"
                                 CornerRadius="6"
                                 Padding="8,2"
@@ -81,8 +81,8 @@
                                        FontSize="11"
                                        FontWeight="SemiBold" />
                         </Border>
-                        <Border Background="#292F36"
-                                BorderBrush="#454E57"
+                        <Border Background="#203A39"
+                                BorderBrush="#335857"
                                 BorderThickness="1"
                                 CornerRadius="6"
                                 Padding="8,2"
@@ -102,8 +102,8 @@
                 <!-- Primary Action CTA + Language Switcher + Shortcut Badge -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                     <!-- PT / EN Language Pill Switcher -->
-                    <Border Background="#171A1D"
-                            BorderBrush="#4A545D"
+                    <Border Background="#132423"
+                            BorderBrush="#386160"
                             BorderThickness="1.2"
                             CornerRadius="9"
                             Padding="6,4"
@@ -144,12 +144,12 @@
                                             </Setter>
                                             <Style.Triggers>
                                                 <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter Property="Background" Value="#343B43" />
+                                                    <Setter Property="Background" Value="#284746" />
                                                     <Setter Property="Opacity" Value="1.0" />
                                                 </Trigger>
                                                 <DataTrigger Binding="{Binding IsPortuguese}" Value="True">
                                                     <Setter Property="Background" Value="{StaticResource AccentBrush}" />
-                                                    <Setter Property="Foreground" Value="#14171A" />
+                                                    <Setter Property="Foreground" Value="#0D1615" />
                                                     <Setter Property="Opacity" Value="1.0" />
                                                     <Setter Property="FontWeight" Value="Bold" />
                                                 </DataTrigger>
@@ -183,12 +183,12 @@
                                             </Setter>
                                             <Style.Triggers>
                                                 <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter Property="Background" Value="#343B43" />
+                                                    <Setter Property="Background" Value="#284746" />
                                                     <Setter Property="Opacity" Value="1.0" />
                                                 </Trigger>
                                                 <DataTrigger Binding="{Binding IsEnglish}" Value="True">
                                                     <Setter Property="Background" Value="{StaticResource AccentBrush}" />
-                                                    <Setter Property="Foreground" Value="#14171A" />
+                                                    <Setter Property="Foreground" Value="#0D1615" />
                                                     <Setter Property="Opacity" Value="1.0" />
                                                     <Setter Property="FontWeight" Value="Bold" />
                                                 </DataTrigger>
@@ -200,8 +200,8 @@
                         </StackPanel>
                     </Border>
 
-                    <Border Background="#171A1D"
-                            BorderBrush="#3A424A"
+                    <Border Background="#132423"
+                            BorderBrush="#2B4C4B"
                             BorderThickness="1"
                             CornerRadius="8"
                             Padding="10,6"
@@ -223,8 +223,8 @@
                             <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsBusyOrActive}" Value="True">
-                                        <Setter Property="Background" Value="{StaticResource DangerBrush}" />
-                                        <Setter Property="Foreground" Value="White" />
+                                        <Setter Property="Background" Value="{StaticResource WarningBrush}" />
+                                        <Setter Property="Foreground" Value="#0D1615" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -236,8 +236,8 @@
 
         <!-- 2. QUICK 1-2-3 HOW-TO STRIP -->
         <Border Grid.Row="1"
-                Background="#191C20"
-                BorderBrush="#30373E"
+                Background="#152827"
+                BorderBrush="#264443"
                 BorderThickness="1"
                 CornerRadius="10"
                 Padding="14,9"
@@ -287,7 +287,7 @@
         <!-- 3. DISMISSIBLE ERROR BANNER -->
         <Border Grid.Row="2"
                 Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}"
-                Background="#33191D"
+                Background="#3A2022"
                 BorderBrush="{StaticResource DangerBrush}"
                 BorderThickness="1"
                 CornerRadius="10"
@@ -588,12 +588,12 @@
                                         ToolTip="{Binding HardwareEngineBadgeTooltip}">
                                     <Border.Style>
                                         <Style TargetType="Border">
-                                            <Setter Property="Background" Value="#292F36" />
-                                            <Setter Property="BorderBrush" Value="#4A545D" />
+                                            <Setter Property="Background" Value="#203A39" />
+                                            <Setter Property="BorderBrush" Value="#386160" />
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsNvidiaOfaAvailable}" Value="True">
-                                                    <Setter Property="Background" Value="#1B3331" />
-                                                    <Setter Property="BorderBrush" Value="#3A9A93" />
+                                                    <Setter Property="Background" Value="#1C3A34" />
+                                                    <Setter Property="BorderBrush" Value="#4A8F7B" />
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
@@ -605,7 +605,7 @@
                                                     <Setter Property="Fill" Value="{StaticResource AccentBrush}" />
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding IsNvidiaOfaAvailable}" Value="True">
-                                                            <Setter Property="Fill" Value="#4ECDC4" />
+                                                            <Setter Property="Fill" Value="#7FD8B4" />
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
@@ -614,10 +614,10 @@
                                         <TextBlock Text="{Binding HardwareEngineBadgeText}" FontSize="10.5" FontWeight="SemiBold">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock">
-                                                    <Setter Property="Foreground" Value="#FF9A96" />
+                                                    <Setter Property="Foreground" Value="#F3D994" />
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding IsNvidiaOfaAvailable}" Value="True">
-                                                            <Setter Property="Foreground" Value="#4ECDC4" />
+                                                            <Setter Property="Foreground" Value="#7FD8B4" />
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
@@ -675,12 +675,12 @@
                                                Margin="0,5,0,0" />
                                     <TextBlock Text="{Binding [EngineNvidiaOfaFallbackWarning], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
                                                Visibility="{Binding ShowNvidiaOfaFallbackWarning, Converter={StaticResource BoolToVis}}"
-                                               Foreground="#FFD166"
+                                               Foreground="#F08A4B"
                                                FontSize="11"
                                                TextWrapping="Wrap"
                                                Margin="0,5,0,0" />
                                     <TextBlock Text="{Binding [FrameGenTip], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                               Foreground="#8ADAD4"
+                                               Foreground="#A5E4CA"
                                                FontSize="11"
                                                TextWrapping="Wrap"
                                                Margin="0,6,0,0" />
@@ -811,8 +811,8 @@
 
         <!-- 5. LIVE TELEMETRY & STATUS FOOTER -->
         <Border Grid.Row="4"
-                Background="#1D2125"
-                BorderBrush="#3A424A"
+                Background="#182D2C"
+                BorderBrush="#2B4C4B"
                 BorderThickness="1"
                 CornerRadius="11"
                 Padding="15,10"
@@ -856,8 +856,8 @@
                 </StackPanel>
 
                 <Border Grid.Column="2"
-                        Background="#292F36"
-                        BorderBrush="#454E57"
+                        Background="#203A39"
+                        BorderBrush="#335857"
                         BorderThickness="1"
                         CornerRadius="6"
                         Padding="10,3"

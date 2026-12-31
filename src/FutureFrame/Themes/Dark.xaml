@@ -1,21 +1,21 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <!-- Graphite, Coral & Mint Palette (292F36 / FF6B6B / 4ECDC4 / FFFFFF) -->
-    <Color x:Key="BgColor">#14171A</Color>
-    <Color x:Key="CardColor">#1D2125</Color>
-    <Color x:Key="CardElevatedColor">#292F36</Color>
-    <Color x:Key="CardHoverColor">#343B43</Color>
-    <Color x:Key="BorderColor">#3A424A</Color>
-    <Color x:Key="AccentColor">#FF6B6B</Color>
-    <Color x:Key="AccentSecondaryColor">#4ECDC4</Color>
-    <Color x:Key="AccentHoverColor">#FF9A96</Color>
-    <Color x:Key="DangerColor">#C22F3D</Color>
-    <Color x:Key="SuccessColor">#4ECDC4</Color>
-    <Color x:Key="WarningColor">#FFD166</Color>
-    <Color x:Key="TextPrimaryColor">#FFFFFF</Color>
-    <Color x:Key="TextSecondaryColor">#B3BABF</Color>
-    <Color x:Key="TextMutedColor">#879097</Color>
+    <!-- Petrol, Gold & Mint Palette (10201F / 182D2C / EBC04D / 7FD8B4) -->
+    <Color x:Key="BgColor">#10201F</Color>
+    <Color x:Key="CardColor">#182D2C</Color>
+    <Color x:Key="CardElevatedColor">#203A39</Color>
+    <Color x:Key="CardHoverColor">#284746</Color>
+    <Color x:Key="BorderColor">#2B4C4B</Color>
+    <Color x:Key="AccentColor">#EBC04D</Color>
+    <Color x:Key="AccentSecondaryColor">#7FD8B4</Color>
+    <Color x:Key="AccentHoverColor">#F3D994</Color>
+    <Color x:Key="DangerColor">#C03A45</Color>
+    <Color x:Key="SuccessColor">#7FD8B4</Color>
+    <Color x:Key="WarningColor">#F08A4B</Color>
+    <Color x:Key="TextPrimaryColor">#F3F7F5</Color>
+    <Color x:Key="TextSecondaryColor">#B8C8C4</Color>
+    <Color x:Key="TextMutedColor">#8FA39F</Color>
 
     <SolidColorBrush x:Key="BgBrush" Color="{StaticResource BgColor}" />
     <SolidColorBrush x:Key="CardBrush" Color="{StaticResource CardColor}" />
@@ -32,21 +32,21 @@
     <SolidColorBrush x:Key="TextMutedBrush" Color="{StaticResource TextMutedColor}" />
 
     <LinearGradientBrush x:Key="AccentGradientBrush" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#FF7E7A" Offset="0.0" />
-        <GradientStop Color="#FF6B6B" Offset="0.55" />
-        <GradientStop Color="#F25F62" Offset="1.0" />
+        <GradientStop Color="#EEC968" Offset="0.0" />
+        <GradientStop Color="#EBC04D" Offset="0.55" />
+        <GradientStop Color="#D4AD45" Offset="1.0" />
     </LinearGradientBrush>
 
     <LinearGradientBrush x:Key="HeroCardBrush" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#252A2F" Offset="0.0" />
-        <GradientStop Color="#1D2125" Offset="1.0" />
+        <GradientStop Color="#1B3231" Offset="0.0" />
+        <GradientStop Color="#182D2C" Offset="1.0" />
     </LinearGradientBrush>
 
     <BooleanToVisibilityConverter x:Key="BoolToVis" />
 
     <!-- Dark ToolTip -->
     <Style TargetType="ToolTip">
-        <Setter Property="Background" Value="#292F36" />
+        <Setter Property="Background" Value="#203A39" />
         <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
         <Setter Property="BorderThickness" Value="1" />
@@ -78,8 +78,8 @@
 
     <!-- Info Hint Box (dynamic description box inside cards) -->
     <Style x:Key="InfoBox" TargetType="Border">
-        <Setter Property="Background" Value="#171A1D" />
-        <Setter Property="BorderBrush" Value="#30373E" />
+        <Setter Property="Background" Value="#132423" />
+        <Setter Property="BorderBrush" Value="#264443" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="8" />
         <Setter Property="Padding" Value="11,8" />
@@ -90,8 +90,8 @@
         <Setter Property="Width" Value="22" />
         <Setter Property="Height" Value="22" />
         <Setter Property="CornerRadius" Value="11" />
-        <Setter Property="Background" Value="#3B2A2D" />
-        <Setter Property="BorderBrush" Value="#8A4A4C" />
+        <Setter Property="Background" Value="#2D4F47" />
+        <Setter Property="BorderBrush" Value="#518B77" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Margin" Value="0,0,8,0" />
@@ -102,8 +102,8 @@
         <Setter Property="Width" Value="26" />
         <Setter Property="Height" Value="26" />
         <Setter Property="CornerRadius" Value="7" />
-        <Setter Property="Background" Value="#292F36" />
-        <Setter Property="BorderBrush" Value="#454E57" />
+        <Setter Property="Background" Value="#203A39" />
+        <Setter Property="BorderBrush" Value="#335857" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Margin" Value="0,0,9,0" />
@@ -133,7 +133,7 @@
     <!-- Primary CTA Button -->
     <Style x:Key="PrimaryButton" TargetType="Button">
         <Setter Property="Background" Value="{StaticResource AccentGradientBrush}" />
-        <Setter Property="Foreground" Value="{StaticResource BgBrush}" />
+        <Setter Property="Foreground" Value="#0D1615" />
         <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="FontSize" Value="14" />
         <Setter Property="Padding" Value="24,11" />
@@ -235,7 +235,7 @@
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Track" Property="Background" Value="{StaticResource AccentBrush}" />
                             <Setter TargetName="Track" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
-                            <Setter TargetName="Thumb" Property="Fill" Value="#14171A" />
+                            <Setter TargetName="Thumb" Property="Fill" Value="#0D1615" />
                             <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right" />
                             <Setter TargetName="Thumb" Property="Margin" Value="0,0,2,0" />
                         </Trigger>
@@ -319,7 +319,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RepeatButton">
-                    <Border Height="6" CornerRadius="3" Background="#363E46" />
+                    <Border Height="6" CornerRadius="3" Background="#2B4C4B" />
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -403,7 +403,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="#6B757E" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="#4F8685" />
                         </Trigger>
                         <Trigger Property="IsFocused" Value="True">
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
@@ -481,11 +481,11 @@
                                   MinWidth="{TemplateBinding ActualWidth}"
                                   MaxHeight="{TemplateBinding MaxDropDownHeight}">
                                 <Border x:Name="DropDownBorder"
-                                        Background="#22272C"
+                                        Background="#1B3130"
                                         BorderThickness="1"
                                         CornerRadius="9"
                                         Margin="0,4,0,0"
-                                        BorderBrush="#4A545D">
+                                        BorderBrush="#386160">
                                     <ScrollViewer Margin="4" SnapsToDevicePixels="True">
                                         <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained" />
                                     </ScrollViewer>
@@ -515,10 +515,10 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsHighlighted" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="#343B43" />
+                            <Setter TargetName="Bd" Property="Background" Value="#284746" />
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="#4A3034" />
+                            <Setter TargetName="Bd" Property="Background" Value="#396458" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -539,7 +539,7 @@
                                 <Thumb>
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
-                                            <Border CornerRadius="4" Background="#505A63" Margin="1,0" />
+                                            <Border CornerRadius="4" Background="#41706F" Margin="1,0" />
                                         </ControlTemplate>
                                     </Thumb.Template>
                                 </Thumb>
