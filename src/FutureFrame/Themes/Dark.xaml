@@ -4,8 +4,8 @@
     <!-- Petrol, Gold & Mint Palette (10201F / 182D2C / EBC04D / 7FD8B4) -->
     <Color x:Key="BgColor">#10201F</Color>
     <Color x:Key="CardColor">#182D2C</Color>
-    <Color x:Key="CardElevatedColor">#203A39</Color>
-    <Color x:Key="CardHoverColor">#284746</Color>
+    <Color x:Key="CardElevatedColor">#0C1615</Color>
+    <Color x:Key="CardHoverColor">#1D2625</Color>
     <Color x:Key="BorderColor">#2B4C4B</Color>
     <Color x:Key="AccentColor">#EBC04D</Color>
     <Color x:Key="AccentSecondaryColor">#7FD8B4</Color>
@@ -46,7 +46,7 @@
 
     <!-- Dark ToolTip -->
     <Style TargetType="ToolTip">
-        <Setter Property="Background" Value="#203A39" />
+        <Setter Property="Background" Value="#0C1615" />
         <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
         <Setter Property="BorderThickness" Value="1" />
@@ -78,7 +78,7 @@
 
     <!-- Info Hint Box (dynamic description box inside cards) -->
     <Style x:Key="InfoBox" TargetType="Border">
-        <Setter Property="Background" Value="#132423" />
+        <Setter Property="Background" Value="#0C1615" />
         <Setter Property="BorderBrush" Value="#264443" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="8" />
@@ -102,7 +102,7 @@
         <Setter Property="Width" Value="26" />
         <Setter Property="Height" Value="26" />
         <Setter Property="CornerRadius" Value="7" />
-        <Setter Property="Background" Value="#203A39" />
+        <Setter Property="Background" Value="#0C1615" />
         <Setter Property="BorderBrush" Value="#335857" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="VerticalAlignment" Value="Center" />
@@ -319,7 +319,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RepeatButton">
-                    <Border Height="6" CornerRadius="3" Background="#2B4C4B" />
+                    <Border Height="6" CornerRadius="3" Background="#0C1615" />
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -403,7 +403,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="#4F8685" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="#616867" />
                         </Trigger>
                         <Trigger Property="IsFocused" Value="True">
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
@@ -481,7 +481,7 @@
                                   MinWidth="{TemplateBinding ActualWidth}"
                                   MaxHeight="{TemplateBinding MaxDropDownHeight}">
                                 <Border x:Name="DropDownBorder"
-                                        Background="#1B3130"
+                                        Background="#0B1312"
                                         BorderThickness="1"
                                         CornerRadius="9"
                                         Margin="0,4,0,0"
@@ -515,10 +515,10 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsHighlighted" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="#284746" />
+                            <Setter TargetName="Bd" Property="Background" Value="#1D2625" />
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="#396458" />
+                            <Setter TargetName="Bd" Property="Background" Value="#423F22" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -539,7 +539,7 @@
                                 <Thumb>
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
-                                            <Border CornerRadius="4" Background="#41706F" Margin="1,0" />
+                                            <Border CornerRadius="4" Background="#495050" Margin="1,0" />
                                         </ControlTemplate>
                                     </Thumb.Template>
                                 </Thumb>

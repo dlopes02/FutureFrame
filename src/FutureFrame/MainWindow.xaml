@@ -36,30 +36,17 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <!-- Vector Brand Emblem (matches FutureFrame.ico) -->
-                <Border Grid.Column="0"
-                        Width="46" Height="46"
-                        CornerRadius="12"
-                        BorderBrush="#EBC04D"
-                        BorderThickness="1.5"
-                        Margin="0,0,14,0"
-                        VerticalAlignment="Center">
-                    <Border.Background>
-                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                            <GradientStop Color="#10201F" Offset="0" />
-                            <GradientStop Color="#28504C" Offset="1" />
-                        </LinearGradientBrush>
-                    </Border.Background>
-                    <Canvas Width="36" Height="36" HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <Rectangle Canvas.Left="4" Canvas.Top="13" Width="17" Height="17" RadiusX="4" RadiusY="4"
-                                   Stroke="#7FD8B4" StrokeThickness="1.8" Fill="#287FD8B4" />
-                        <Rectangle Canvas.Left="12" Canvas.Top="5" Width="19" Height="19" RadiusX="4.5" RadiusY="4.5"
-                                   Stroke="#EBC04D" StrokeThickness="2" Fill="#44EBC04D" />
-                        <Path Data="M 17,19 L 26,10 M 20.5,9.8 L 26.2,9.8 L 26.2,15.5"
-                              Stroke="#F3F7F5" StrokeThickness="2.2"
-                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                <!-- Vector Brand Emblem (matches FutureFrame.ico): slanted "F" whose detached bar is the generated frame -->
+                <Viewbox Grid.Column="0"
+                         Width="46" Height="46"
+                         Margin="0,0,14,0"
+                         VerticalAlignment="Center">
+                    <Canvas Width="32" Height="32">
+                        <Ellipse Canvas.Left="0.5" Canvas.Top="0.5" Width="31" Height="31" Fill="#0C1615" />
+                        <Path Data="M 9.9,6.5 L 26.4,6.5 L 25.2,11.5 L 13.6,11.5 L 10.6,25.5 L 5.6,25.5 Z" Fill="#EBC04D" />
+                        <Path Data="M 15.3,14 L 23.4,14 L 22.2,19 L 14.2,19 Z" Fill="#7FD8B4" />
                     </Canvas>
-                </Border>
+                </Viewbox>
 
                 <!-- App Title & Active Profile Pill -->
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
@@ -81,7 +68,7 @@
                                        FontSize="11"
                                        FontWeight="SemiBold" />
                         </Border>
-                        <Border Background="#203A39"
+                        <Border Background="#0C1615"
                                 BorderBrush="#335857"
                                 BorderThickness="1"
                                 CornerRadius="6"
@@ -102,7 +89,7 @@
                 <!-- Primary Action CTA + Language Switcher + Shortcut Badge -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                     <!-- PT / EN Language Pill Switcher -->
-                    <Border Background="#132423"
+                    <Border Background="#0C1615"
                             BorderBrush="#386160"
                             BorderThickness="1.2"
                             CornerRadius="9"
@@ -144,7 +131,7 @@
                                             </Setter>
                                             <Style.Triggers>
                                                 <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter Property="Background" Value="#284746" />
+                                                    <Setter Property="Background" Value="#1D2625" />
                                                     <Setter Property="Opacity" Value="1.0" />
                                                 </Trigger>
                                                 <DataTrigger Binding="{Binding IsPortuguese}" Value="True">
@@ -183,7 +170,7 @@
                                             </Setter>
                                             <Style.Triggers>
                                                 <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter Property="Background" Value="#284746" />
+                                                    <Setter Property="Background" Value="#1D2625" />
                                                     <Setter Property="Opacity" Value="1.0" />
                                                 </Trigger>
                                                 <DataTrigger Binding="{Binding IsEnglish}" Value="True">
@@ -200,7 +187,7 @@
                         </StackPanel>
                     </Border>
 
-                    <Border Background="#132423"
+                    <Border Background="#0C1615"
                             BorderBrush="#2B4C4B"
                             BorderThickness="1"
                             CornerRadius="8"
@@ -588,7 +575,7 @@
                                         ToolTip="{Binding HardwareEngineBadgeTooltip}">
                                     <Border.Style>
                                         <Style TargetType="Border">
-                                            <Setter Property="Background" Value="#203A39" />
+                                            <Setter Property="Background" Value="#0C1615" />
                                             <Setter Property="BorderBrush" Value="#386160" />
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsNvidiaOfaAvailable}" Value="True">
@@ -856,7 +843,7 @@
                 </StackPanel>
 
                 <Border Grid.Column="2"
-                        Background="#203A39"
+                        Background="#0C1615"
                         BorderBrush="#335857"
                         BorderThickness="1"
                         CornerRadius="6"

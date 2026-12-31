@@ -18,15 +18,15 @@ public sealed class TrayIconService : IDisposable
 
     private sealed class DarkMenuColors : Forms.ProfessionalColorTable
     {
-        public override Color ToolStripDropDownBackground => Color.FromArgb(27, 50, 48);
-        public override Color ImageMarginGradientBegin => Color.FromArgb(27, 50, 48);
-        public override Color ImageMarginGradientMiddle => Color.FromArgb(27, 50, 48);
-        public override Color ImageMarginGradientEnd => Color.FromArgb(27, 50, 48);
+        public override Color ToolStripDropDownBackground => Color.FromArgb(11, 19, 18);
+        public override Color ImageMarginGradientBegin => Color.FromArgb(11, 19, 18);
+        public override Color ImageMarginGradientMiddle => Color.FromArgb(11, 19, 18);
+        public override Color ImageMarginGradientEnd => Color.FromArgb(11, 19, 18);
         public override Color MenuBorder => Color.FromArgb(48, 97, 93);
         public override Color MenuItemBorder => Color.FromArgb(235, 192, 77);
-        public override Color MenuItemSelected => Color.FromArgb(57, 100, 88);
-        public override Color MenuItemSelectedGradientBegin => Color.FromArgb(57, 100, 88);
-        public override Color MenuItemSelectedGradientEnd => Color.FromArgb(57, 100, 88);
+        public override Color MenuItemSelected => Color.FromArgb(66, 63, 34);
+        public override Color MenuItemSelectedGradientBegin => Color.FromArgb(66, 63, 34);
+        public override Color MenuItemSelectedGradientEnd => Color.FromArgb(66, 63, 34);
         public override Color SeparatorDark => Color.FromArgb(43, 86, 82);
         public override Color SeparatorLight => Color.FromArgb(43, 86, 82);
     }
@@ -55,7 +55,7 @@ public sealed class TrayIconService : IDisposable
         {
             Renderer = new Forms.ToolStripProfessionalRenderer(new DarkMenuColors()),
             ShowImageMargin = false,
-            BackColor = Color.FromArgb(27, 50, 48),
+            BackColor = Color.FromArgb(11, 19, 18),
             ForeColor = Color.FromArgb(243, 247, 245),
             Font = new Font("Segoe UI", 9.5f, FontStyle.Regular),
             Padding = new Forms.Padding(4),
@@ -145,39 +145,25 @@ public sealed class TrayIconService : IDisposable
             g.Clear(Color.Transparent);
 
             Color primary = active ? Color.FromArgb(127, 216, 180) : Color.FromArgb(235, 192, 77);
-            Color secondary = active ? Color.FromArgb(74, 143, 123) : Color.FromArgb(127, 216, 180);
-            Color highlight = active ? Color.FromArgb(243, 247, 245) : Color.FromArgb(243, 247, 245);
+            Color secondary = active ? Color.FromArgb(235, 192, 77) : Color.FromArgb(127, 216, 180);
 
-            using var bgPath = RoundedRect(new RectangleF(1.5f, 1.5f, 29f, 29f), 7f);
-            using var bgBrush = new LinearGradientBrush(new PointF(0, 0), new PointF(sz, sz),
-                Color.FromArgb(16, 32, 31), Color.FromArgb(40, 80, 76));
-            using var borderPen = new Pen(primary, 1.8f);
-            g.FillPath(bgBrush, bgPath);
-            g.DrawPath(borderPen, bgPath);
+            using var bgBrush = new SolidBrush(Color.FromArgb(12, 22, 21));
+            g.FillEllipse(bgBrush, 0.5f, 0.5f, 31f, 31f);
 
-            // Back ghost frame (bottom-left)
-            using var backPath = RoundedRect(new RectangleF(6f, 11f, 13f, 13f), 3f);
-            using var backFill = new SolidBrush(Color.FromArgb(55, secondary));
-            using var backPen = new Pen(Color.FromArgb(185, secondary), 1.4f);
-            g.FillPath(backFill, backPath);
-            g.DrawPath(backPen, backPath);
+            // Slanted "F": stem + top bar
+            using var primaryBrush = new SolidBrush(primary);
+            g.FillPolygon(primaryBrush,
+            [
+                new PointF(9.9f, 6.5f), new PointF(26.4f, 6.5f), new PointF(25.2f, 11.5f),
+                new PointF(13.6f, 11.5f), new PointF(10.6f, 25.5f), new PointF(5.6f, 25.5f),
+            ]);
 
-            // Front upscaled frame (top-right)
-            using var frontPath = RoundedRect(new RectangleF(11f, 6.5f, 15f, 15f), 3.2f);
-            using var frontFill = new SolidBrush(Color.FromArgb(95, primary));
-            using var frontPen = new Pen(primary, 1.6f);
-            g.FillPath(frontFill, frontPath);
-            g.DrawPath(frontPen, frontPath);
-
-            // Diagonal upscale arrow
-            using var arrowPen = new Pen(highlight, 1.9f)
-            {
-                StartCap = LineCap.Round,
-                EndCap = LineCap.Round,
-                LineJoin = LineJoin.Round,
-            };
-            g.DrawLine(arrowPen, 14.5f, 18f, 22f, 10.5f);
-            g.DrawLines(arrowPen, [new PointF(17.5f, 10.2f), new PointF(22.2f, 10.2f), new PointF(22.2f, 14.9f)]);
+            // Detached middle bar: the generated frame
+            using var secondaryBrush = new SolidBrush(secondary);
+            g.FillPolygon(secondaryBrush,
+            [
+                new PointF(15.3f, 14f), new PointF(23.4f, 14f), new PointF(22.2f, 19f), new PointF(14.2f, 19f),
+            ]);
         }
 
         IntPtr hIcon = bmp.GetHicon();
@@ -190,18 +176,6 @@ public sealed class TrayIconService : IDisposable
         {
             DestroyIcon(hIcon);
         }
-    }
-
-    private static GraphicsPath RoundedRect(RectangleF bounds, float radius)
-    {
-        float d = radius * 2f;
-        var path = new GraphicsPath();
-        path.AddArc(bounds.X, bounds.Y, d, d, 180, 90);
-        path.AddArc(bounds.Right - d, bounds.Y, d, d, 270, 90);
-        path.AddArc(bounds.Right - d, bounds.Bottom - d, d, d, 0, 90);
-        path.AddArc(bounds.X, bounds.Bottom - d, d, d, 90, 90);
-        path.CloseFigure();
-        return path;
     }
 
     public void Dispose()
