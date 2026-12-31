@@ -134,6 +134,19 @@ public sealed class TrayIconService : IDisposable
             Forms.ToolTipIcon.Info);
     }
 
+    /// <summary>Visible front edge of a frame lying under another one; <paramref name="y"/> is its side corner.</summary>
+    private static void FillFrameEdge(Graphics g, Brush side, Brush top, float y)
+    {
+        PointF left = new(8f, y), notchLeft = new(19f, y - 5.5f), notch = new(50f, y + 10f);
+        PointF notchRight = new(81f, y - 5.5f), right = new(92f, y);
+        g.FillPolygon(side,
+        [
+            left, notchLeft, notch, notchRight, right,
+            new PointF(92f, y + 6f), new PointF(50f, y + 27f), new PointF(8f, y + 6f),
+        ]);
+        g.FillPolygon(top, [left, notchLeft, notch, notchRight, right, new PointF(50f, y + 21f)]);
+    }
+
     private static Icon CreateEmblemIcon(bool active)
     {
         const int sz = 32;
@@ -144,26 +157,24 @@ public sealed class TrayIconService : IDisposable
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             g.Clear(Color.Transparent);
 
-            Color primary = active ? Color.FromArgb(127, 216, 180) : Color.FromArgb(235, 192, 77);
-            Color secondary = active ? Color.FromArgb(235, 192, 77) : Color.FromArgb(127, 216, 180);
+            // Stacked frames, same emblem as FutureFrame.ico; gold and mint swap while a session is active
+            using var gold = new SolidBrush(Color.FromArgb(235, 192, 77));
+            using var goldSide = new SolidBrush(Color.FromArgb(201, 154, 46));
+            using var mint = new SolidBrush(Color.FromArgb(127, 216, 180));
+            using var mintSide = new SolidBrush(Color.FromArgb(79, 168, 134));
+            var (outer, outerSide) = active ? (mint, mintSide) : (gold, goldSide);
+            var (middle, middleSide) = active ? (gold, goldSide) : (mint, mintSide);
 
-            using var bgBrush = new SolidBrush(Color.FromArgb(12, 22, 21));
-            g.FillEllipse(bgBrush, 0.5f, 0.5f, 31f, 31f);
-
-            // Slanted "F": stem + top bar
-            using var primaryBrush = new SolidBrush(primary);
-            g.FillPolygon(primaryBrush,
+            g.ScaleTransform(sz / 92f, sz / 92f);
+            g.TranslateTransform(-4f, -5f);
+            FillFrameEdge(g, outerSide, outer, 69f);
+            FillFrameEdge(g, middleSide, middle, 48f);
+            g.FillPolygon(outerSide,
             [
-                new PointF(9.9f, 6.5f), new PointF(26.4f, 6.5f), new PointF(25.2f, 11.5f),
-                new PointF(13.6f, 11.5f), new PointF(10.6f, 25.5f), new PointF(5.6f, 25.5f),
+                new PointF(50f, 6f), new PointF(92f, 27f), new PointF(92f, 33f),
+                new PointF(50f, 54f), new PointF(8f, 33f), new PointF(8f, 27f),
             ]);
-
-            // Detached middle bar: the generated frame
-            using var secondaryBrush = new SolidBrush(secondary);
-            g.FillPolygon(secondaryBrush,
-            [
-                new PointF(15.3f, 14f), new PointF(23.4f, 14f), new PointF(22.2f, 19f), new PointF(14.2f, 19f),
-            ]);
+            g.FillPolygon(outer, [new PointF(50f, 6f), new PointF(92f, 27f), new PointF(50f, 48f), new PointF(8f, 27f)]);
         }
 
         IntPtr hIcon = bmp.GetHicon();

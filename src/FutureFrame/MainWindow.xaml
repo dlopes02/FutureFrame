@@ -9,853 +9,616 @@
         MinWidth="680"
         MinHeight="560"
         Background="{StaticResource BgBrush}"
+        Foreground="{StaticResource TextPrimaryBrush}"
+        FontFamily="{StaticResource BodyFont}"
         WindowStartupLocation="CenterScreen"
         PreviewKeyDown="OnWindowPreviewKeyDown">
 
-    <Grid Margin="20,18,20,18">
+    <Grid SizeChanged="OnShellSizeChanged">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- 1. HERO HEADER BAR -->
+        <!-- Error strip -->
         <Border Grid.Row="0"
-                Background="{StaticResource HeroCardBrush}"
-                BorderBrush="#335857"
-                BorderThickness="1"
-                CornerRadius="14"
-                Padding="18,14"
-                Margin="0,0,0,10">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+                Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}"
+                Background="{StaticResource WarningBrush}"
+                Padding="24,10">
+            <DockPanel>
+                <Button DockPanel.Dock="Right"
+                        Content="{Binding [BtnGotIt], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                        Command="{Binding DismissErrorCommand}"
+                        Style="{StaticResource SecondaryButton}"
+                        Background="{StaticResource InkBrush}"
+                        BorderBrush="{StaticResource InkBrush}"
+                        Foreground="{StaticResource TextPrimaryBrush}"
+                        Margin="20,0,0,0"
+                        AutomationProperties.Name="{Binding [DismissErrorAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
+                <TextBlock Text="{Binding ErrorMessage}"
+                           Foreground="{StaticResource InkBrush}"
+                           FontWeight="SemiBold"
+                           FontSize="13"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
 
-                <!-- Vector Brand Emblem (matches FutureFrame.ico): slanted "F" whose detached bar is the generated frame -->
-                <Viewbox Grid.Column="0"
-                         Width="46" Height="46"
-                         Margin="0,0,14,0"
-                         VerticalAlignment="Center">
-                    <Canvas Width="32" Height="32">
-                        <Ellipse Canvas.Left="0.5" Canvas.Top="0.5" Width="31" Height="31" Fill="#0C1615" />
-                        <Path Data="M 9.9,6.5 L 26.4,6.5 L 25.2,11.5 L 13.6,11.5 L 10.6,25.5 L 5.6,25.5 Z" Fill="#EBC04D" />
-                        <Path Data="M 15.3,14 L 23.4,14 L 22.2,19 L 14.2,19 Z" Fill="#7FD8B4" />
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="RailColumn" Width="190" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition x:Name="StageColumn" Width="330" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Rail background -->
+            <Border x:Name="Rail" Grid.Column="0" Background="{StaticResource InkBrush}" />
+
+            <!-- Stage background: one curved edge -->
+            <Path Grid.Column="2" Stretch="Fill" Fill="{StaticResource StageBrush}"
+                  Data="M 24,0 C 6,28 0,40 0,50 C 0,60 6,72 24,100 L 100,100 L 100,0 Z" />
+
+            <!-- ================= PAGES ================= -->
+            <TabControl x:Name="Pages" Grid.Column="0" Grid.ColumnSpan="2" TabStripPlacement="Left" Padding="0,104,0,0" Background="Transparent">
+                <TabControl.Template>
+                    <ControlTemplate TargetType="TabControl">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel IsItemsHost="True"
+                                        Width="{Binding ActualWidth, ElementName=Rail}"
+                                        Margin="{TemplateBinding Padding}"
+                                        KeyboardNavigation.TabNavigation="Once"
+                                        KeyboardNavigation.DirectionalNavigation="Cycle" />
+                            <ContentPresenter x:Name="PART_SelectedContentHost" Grid.Column="1" ContentSource="SelectedContent" />
+                        </Grid>
+                    </ControlTemplate>
+                </TabControl.Template>
+
+                <TabItem Style="{StaticResource NavItem}" Header="{Binding [NavImage], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                         AutomationProperties.Name="{Binding [SectionUpscaling], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                         Tag="M 2,16 L 16,2 M 7,2 L 16,2 L 16,11">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <StackPanel Margin="36,34,26,34">
+                            <TextBlock Text="{Binding [SectionUpscaling], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource PageTitle}" />
+                            <TextBlock Text="{Binding [LabelQualityAlgorithm], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource FieldLabel}" Margin="0,0,0,6" />
+                            <ListBox ItemsSource="{Binding ScalingTypes}"
+                                     SelectedValue="{Binding ScalingType}"
+                                     SelectedValuePath="Value"
+                                    SelectionChanged="OnOptionSelectionChanged"
+                                     Style="{StaticResource OptionList}"
+                                     AutomationProperties.Name="{Binding [ScalingTypeAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
+                            <TextBlock Text="{Binding SelectedScalingDescription}" Style="{StaticResource FieldHint}" Margin="30,8,0,0" MinHeight="36" />
+                            <Border Style="{StaticResource Hairline}" Margin="0,18,0,24" />
+                            <StackPanel IsEnabled="{Binding IsSharpnessApplicable}">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding SharpnessPercent, StringFormat={}{0}%}" Style="{StaticResource ValueText}" Margin="16,0,0,0" />
+                                <TextBlock Text="{Binding [LabelSharpness], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource FieldLabel}" />
+                            </DockPanel>
+                            <Slider Minimum="0.0" Maximum="1.0" SmallChange="0.05" LargeChange="0.1"
+                                    Value="{Binding Sharpness}"
+                                    AutomationProperties.Name="{Binding [SharpnessAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
+                            <TextBlock Text="{Binding [SharpnessHint], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource FieldHint}" />
+                            </StackPanel>
+                            <Border Style="{StaticResource Hairline}" />
+                            <TextBlock Text="{Binding [LabelScreenFit], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource FieldLabel}" Margin="0,0,0,6" />
+                            <ListBox ItemsSource="{Binding ScaleModes}"
+                                     SelectedValue="{Binding ScaleMode}"
+                                     SelectedValuePath="Value"
+                                    SelectionChanged="OnOptionSelectionChanged"
+                                     Style="{StaticResource OptionList}"
+                                     AutomationProperties.Name="{Binding [ScaleModeAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
+                            <StackPanel Visibility="{Binding IsCustomScaleMode, Converter={StaticResource BoolToVis}}" Margin="30,12,0,0">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding CustomFactor, StringFormat={}{0:0.00}×}" Style="{StaticResource ValueText}" Margin="16,0,0,0" />
+                                <TextBlock Text="{Binding [LabelScaleMultiplier], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource FieldLabel}" />
+                            </DockPanel>
+                            <Slider Minimum="1.0" Maximum="4.0" TickFrequency="0.25" SmallChange="0.05" LargeChange="0.25"
+                                    Value="{Binding CustomFactor}"
+                                    AutomationProperties.Name="{Binding [CustomFactorAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <TabItem Style="{StaticResource NavItem}" Header="{Binding [NavFrames], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                         AutomationProperties.Name="{Binding [SectionFrameGen], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                         Tag="M 2,3 L 8,9 L 2,15 M 10,3 L 16,9 L 10,15">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <StackPanel Margin="36,34,26,34">
+                            <TextBlock Text="{Binding [SectionFrameGen], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource PageTitle}" Margin="0,0,0,8" />
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,26" Background="Transparent" ToolTip="{Binding HardwareEngineBadgeTooltip}">
+                                <Ellipse Width="8" Height="8" VerticalAlignment="Center" Margin="0,1,8,0">
+                                    <Ellipse.Style>
+                                        <Style TargetType="Ellipse">
+                                            <Setter Property="Fill" Value="{StaticResource AccentBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsNvidiaOfaAvailable}" Value="True">
+                                                    <Setter Property="Fill" Value="{StaticResource SuccessBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Ellipse.Style>
+                                </Ellipse>
+                                <TextBlock Text="{Binding HardwareEngineBadgeText}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="13" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding [LabelMultiplyMode], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource FieldLabel}" Margin="0,0,0,12" />
+                            <ListBox x:Name="FrameGenPicker"
+                                     ItemsSource="{Binding FrameGenModes}"
+                                     SelectedValue="{Binding FrameGen}"
+                                     SelectedValuePath="Value"
+                                    SelectionChanged="OnOptionSelectionChanged"
+                                     Template="{StaticResource BareListTemplate}"
+                                     AutomationProperties.Name="{Binding [FrameGenModeAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}">
+                                <ListBox.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel Margin="0,0,-10,0" />
+                                    </ItemsPanelTemplate>
+                                </ListBox.ItemsPanel>
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="Cursor" Value="Hand" />
+                                        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+                                        <Setter Property="ToolTip" Value="{Binding Label}" />
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding Label}" />
+                                        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                                        <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+                                        <Setter Property="FontSize" Value="19" />
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="ListBoxItem">
+                                                    <Grid Width="58" Height="58" Margin="0,0,10,10">
+                                                        <Ellipse x:Name="Disc" Fill="{StaticResource InkBrush}" />
+                                                        <TextBlock x:Name="Short" Text="1×" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    </Grid>
+                                                    <ControlTemplate.Triggers>
+                                                        <DataTrigger Binding="{Binding Value}" Value="{x:Static core:FrameGenMode.Off}">
+                                                            <Setter TargetName="Short" Property="Text" Value="{Binding [FrameGenOffShort], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
+                                                            <Setter TargetName="Short" Property="FontSize" Value="15" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Value}" Value="{x:Static core:FrameGenMode.X2}">
+                                                            <Setter TargetName="Short" Property="Text" Value="2×" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Value}" Value="{x:Static core:FrameGenMode.X3}">
+                                                            <Setter TargetName="Short" Property="Text" Value="3×" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Value}" Value="{x:Static core:FrameGenMode.X4}">
+                                                            <Setter TargetName="Short" Property="Text" Value="4×" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Value}" Value="{x:Static core:FrameGenMode.X5}">
+                                                            <Setter TargetName="Short" Property="Text" Value="5×" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Value}" Value="{x:Static core:FrameGenMode.Adaptive}">
+                                                            <Setter TargetName="Short" Property="Text" Value="Auto" />
+                                                            <Setter TargetName="Short" Property="FontSize" Value="15" />
+                                                        </DataTrigger>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                                                        </Trigger>
+                                                        <Trigger Property="IsSelected" Value="True">
+                                                            <Setter TargetName="Disc" Property="Fill" Value="{StaticResource AccentBrush}" />
+                                                            <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                            </ListBox>
+                            <TextBlock Text="{Binding SelectedItem.Label, ElementName=FrameGenPicker}" Style="{StaticResource FieldLabel}" Margin="0,8,0,4" />
+                            <TextBlock Text="{Binding SelectedFrameGenDescription}" Style="{StaticResource FieldHint}" MinHeight="36" />
+                            <StackPanel Visibility="{Binding IsAdaptiveFrameGen, Converter={StaticResource BoolToVis}}" Margin="0,20,0,0">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding AdaptiveTargetFps, StringFormat={}{0} FPS}" Style="{StaticResource ValueText}" Margin="16,0,0,0" />
+                                <TextBlock Text="{Binding [LabelAdaptiveTargetFps], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource FieldLabel}" />
+                            </DockPanel>
+                            <Slider Minimum="30" Maximum="560" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1" LargeChange="10"
+                                    Value="{Binding AdaptiveTargetFps}"
+                                    AutomationProperties.Name="{Binding [AdaptiveTargetFpsAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
+                            <TextBlock Text="{Binding [AdaptiveTargetFpsHint], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource FieldHint}" />
+                            </StackPanel>
+                            <Border Style="{StaticResource Hairline}" />
+                            <StackPanel IsEnabled="{Binding IsFrameGenActive}">
+                            <TextBlock Text="{Binding [LabelFrameGenEngine], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource FieldLabel}" Margin="0,0,0,10" />
+                            <ComboBox ItemsSource="{Binding FrameGenEngines}"
+                                      SelectedValue="{Binding FrameGenEngine}"
+                                      SelectedValuePath="Value"
+                                      DisplayMemberPath="Label"
+                                      AutomationProperties.Name="{Binding [FrameGenEngineAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding SelectedFrameGenEngineDescription}"
+                                       Style="{StaticResource FieldHint}"
+                                       Visibility="{Binding IsFrameGenActive, Converter={StaticResource BoolToVis}}"
+                                       Margin="0,10,0,0" />
+                            <TextBlock Text="{Binding [EngineNvidiaOfaFallbackWarning], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                                       Visibility="{Binding ShowNvidiaOfaFallbackWarning, Converter={StaticResource BoolToVis}}"
+                                       Style="{StaticResource FieldHint}"
+                                       Foreground="{StaticResource WarningBrush}"
+                                       Margin="0,10,0,0" />
+                            <Border Style="{StaticResource Hairline}" />
+                            <TextBlock Text="{Binding [FrameGenTip], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource FieldHint}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <TabItem Style="{StaticResource NavItem}" Header="{Binding [NavWindow], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                         AutomationProperties.Name="{Binding [SectionTargetWindow], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                         Tag="M 1,9 A 8,8 0 1 1 17,9 A 8,8 0 1 1 1,9 M 6,9 A 3,3 0 1 1 12,9 A 3,3 0 1 1 6,9">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <StackPanel Margin="36,34,26,34">
+                            <TextBlock Text="{Binding [SectionTargetWindow], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource PageTitle}" />
+                            <RadioButton Content="{Binding [RadioAutoDetect], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                                         IsChecked="{Binding UseForegroundCountdown}"
+                                         AutomationProperties.Name="{Binding [RadioAutoDetectAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
+                            <StackPanel Margin="30,8,0,0" IsEnabled="{Binding UseForegroundCountdown}">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding StartDelaySeconds, StringFormat={}{0}s}" Style="{StaticResource ValueText}" Margin="16,0,0,0" />
+                                <TextBlock Text="{Binding [LabelSwitchDelay], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource FieldHint}" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <Slider Minimum="0" Maximum="10" TickFrequency="1" IsSnapToTickEnabled="True"
+                                    Value="{Binding StartDelaySeconds}"
+                                    AutomationProperties.Name="{Binding [CountdownSecondsAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
+                            </StackPanel>
+                            <RadioButton Content="{Binding [RadioManualWindow], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                                         IsChecked="{Binding UseExplicitWindow}"
+                                         Margin="0,18,0,8"
+                                         AutomationProperties.Name="{Binding [RadioManualWindowAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
+                            <StackPanel Margin="30,0,0,0" IsEnabled="{Binding UseExplicitWindow}">
+                                <ComboBox ItemsSource="{Binding Windows}"
+                                          SelectedItem="{Binding SelectedWindow}"
+                                          DisplayMemberPath="DisplayName"
+                                          AutomationProperties.Name="{Binding [WindowsListAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
+                                <Button Content="{Binding [BtnRefresh], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                                        Command="{Binding RefreshWindowsCommand}"
+                                        Style="{StaticResource SecondaryButton}"
+                                        HorizontalAlignment="Left"
+                                        Margin="0,12,0,0"
+                                        ToolTip="{Binding [BtnRefreshTooltip], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                                        AutomationProperties.Name="{Binding [BtnRefreshAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
+                            </StackPanel>
+                            <Border Style="{StaticResource Hairline}" />
+                            <DockPanel Margin="0,0,0,12">
+                                <TextBlock Text="1" FontFamily="{StaticResource DisplayFont}" FontSize="20" Foreground="{StaticResource AccentBrush}" Width="30" VerticalAlignment="Center" />
+                                <TextBlock Style="{StaticResource FieldHint}" FontSize="13.5" VerticalAlignment="Center"><Run Text="{Binding [Step1Pre], Source={x:Static core:Localization.Instance}, Mode=OneWay}" /><Run Text="{Binding [Step1Bold], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Foreground="{StaticResource TextPrimaryBrush}" FontWeight="SemiBold" /><Run Text="{Binding [Step1Post], Source={x:Static core:Localization.Instance}, Mode=OneWay}" /></TextBlock>
+                            </DockPanel>
+                            <DockPanel Margin="0,0,0,12">
+                                <TextBlock Text="2" FontFamily="{StaticResource DisplayFont}" FontSize="20" Foreground="{StaticResource AccentBrush}" Width="30" VerticalAlignment="Center" />
+                                <TextBlock Style="{StaticResource FieldHint}" FontSize="13.5" VerticalAlignment="Center"><Run Text="{Binding [Step2Pre], Source={x:Static core:Localization.Instance}, Mode=OneWay}" /><Run Text="{Binding [Step2Bold1], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Foreground="{StaticResource TextPrimaryBrush}" FontWeight="SemiBold" /><Run Text="{Binding [Step2Mid], Source={x:Static core:Localization.Instance}, Mode=OneWay}" /><Run Text="{Binding [Step2Bold2], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Foreground="{StaticResource TextPrimaryBrush}" FontWeight="SemiBold" /></TextBlock>
+                            </DockPanel>
+                            <DockPanel Margin="0,0,0,12">
+                                <TextBlock Text="3" FontFamily="{StaticResource DisplayFont}" FontSize="20" Foreground="{StaticResource AccentBrush}" Width="30" VerticalAlignment="Center" />
+                                <TextBlock Style="{StaticResource FieldHint}" FontSize="13.5" VerticalAlignment="Center"><Run Text="{Binding [Step3Pre], Source={x:Static core:Localization.Instance}, Mode=OneWay}" /><Run Text="{Binding HotkeyText, Mode=OneWay}" Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold" /></TextBlock>
+                            </DockPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <TabItem Style="{StaticResource NavItem}" Header="{Binding [NavProfiles], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                         AutomationProperties.Name="{Binding [SectionProfiles], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                         Tag="M 6,5 A 3,3 0 1 1 12,5 A 3,3 0 1 1 6,5 M 2,17 C 2,9.5 16,9.5 16,17">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <StackPanel Margin="36,34,26,34">
+                            <TextBlock Text="{Binding [SectionProfiles], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource PageTitle}" />
+                            <CheckBox Content="{Binding [AutoScaleToggle], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                                      IsChecked="{Binding AutoScaleEnabled}"
+                                      Style="{StaticResource SwitchCheckBox}"
+                                      FontWeight="SemiBold"
+                                      AutomationProperties.Name="{Binding [AutoScaleToggleAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
+                            <TextBlock Text="{Binding [AutoScaleToggleTooltip], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource FieldHint}" Margin="0,0,58,0" />
+                            <Border Style="{StaticResource Hairline}" />
+                            <TextBlock Text="{Binding [ProfileEditingHint], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource FieldLabel}" Margin="0,0,0,10" />
+                            <ComboBox ItemsSource="{Binding Profiles}"
+                                      SelectedItem="{Binding SelectedProfile}"
+                                      DisplayMemberPath="DisplayLabel"
+                                      AutomationProperties.Name="{Binding [ProfileSelectAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
+                            <CheckBox Content="{Binding [CheckProfileAutoScale], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                                      IsChecked="{Binding SelectedProfileAutoScale}"
+                                      Visibility="{Binding IsCustomProfileSelected, Converter={StaticResource BoolToVis}}"
+                                      Style="{StaticResource SwitchCheckBox}"
+                                      Margin="0,8,0,0"
+                                      AutomationProperties.Name="{Binding [CheckProfileAutoScaleAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
+                            <Button Content="{Binding [BtnDelete], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                                    Command="{Binding DeleteProfileCommand}"
+                                    Style="{StaticResource SecondaryButton}"
+                                    HorizontalAlignment="Left"
+                                    Margin="0,12,0,0"
+                                    ToolTip="{Binding [BtnDeleteTooltip], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                                    AutomationProperties.Name="{Binding [BtnDeleteAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
+                            <Border Style="{StaticResource Hairline}" />
+                            <TextBlock Text="{Binding [ProfileAddHint], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource FieldLabel}" Margin="0,0,0,10" />
+                            <TextBox Text="{Binding NewProfileProcess, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="{Binding [NewProfileProcessTooltip], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                                     AutomationProperties.Name="{Binding [NewProfileProcessAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
+                            <WrapPanel Margin="0,12,0,0">
+                                <Button Content="{Binding [BtnCreateProfile], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                                        Command="{Binding CreateProfileCommand}"
+                                        Style="{StaticResource SecondaryButton}"
+                                        Margin="0,0,10,8"
+                                        AutomationProperties.Name="{Binding [BtnCreateProfileAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
+                                <Button Content="{Binding [BtnUseOpenWindow], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                                        Command="{Binding FillProfileFromWindowCommand}"
+                                        Style="{StaticResource SecondaryButton}"
+                                        Margin="0,0,0,8"
+                                        ToolTip="{Binding [BtnUseOpenWindowTooltip], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                                        AutomationProperties.Name="{Binding [BtnUseOpenWindowAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <TabItem Style="{StaticResource NavItem}" Header="{Binding [NavHud], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                         AutomationProperties.Name="{Binding [SectionHud], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                         Tag="M 1,11 L 5,11 L 8,3 L 11,16 L 13,11 L 17,11">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <StackPanel Margin="36,34,26,34">
+                            <TextBlock Text="{Binding [SectionHud], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource PageTitle}" />
+                            <CheckBox Content="{Binding [CheckShowFps], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                                      IsChecked="{Binding ShowFps}" 
+                                      Style="{StaticResource SwitchCheckBox}"
+                                      AutomationProperties.Name="{Binding [CheckShowFpsAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
+                            <CheckBox Content="{Binding [CheckShowFrametime], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                                      IsChecked="{Binding ShowFrametime}" IsEnabled="{Binding ShowFps}"
+                                      Style="{StaticResource SwitchCheckBox}"
+                                      AutomationProperties.Name="{Binding [CheckShowFrametimeAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
+                            <Border Style="{StaticResource Hairline}" />
+                            <TextBlock Text="{Binding [LabelHudPosition], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource FieldLabel}" Margin="0,0,0,14" />
+                            <Grid IsEnabled="{Binding ShowFps}" HorizontalAlignment="Left">
+                                <Grid.Style>
+                                    <Style TargetType="Grid">
+                                        <Style.Triggers>
+                                            <Trigger Property="IsEnabled" Value="False">
+                                                <Setter Property="Opacity" Value="0.4" />
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Grid.Style>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <!-- Miniature monitor: click a corner -->
+                                <Border Width="248" Height="146" CornerRadius="16" Background="{StaticResource InkBrush}">
+                                    <ListBox x:Name="HudPicker"
+                                             ItemsSource="{Binding HudPositions}"
+                                             SelectedValue="{Binding HudPosition}"
+                                             SelectedValuePath="Value"
+                                            SelectionChanged="OnOptionSelectionChanged"
+                                             Template="{StaticResource BareListTemplate}"
+                                             AutomationProperties.Name="{Binding [HudPositionAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}">
+                                        <ListBox.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <UniformGrid Rows="2" Columns="2" />
+                                            </ItemsPanelTemplate>
+                                        </ListBox.ItemsPanel>
+                                        <ListBox.ItemContainerStyle>
+                                            <Style TargetType="ListBoxItem">
+                                                <Setter Property="Cursor" Value="Hand" />
+                                                <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+                                                <Setter Property="ToolTip" Value="{Binding Label}" />
+                                                <Setter Property="AutomationProperties.Name" Value="{Binding Label}" />
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="ListBoxItem">
+                                                            <Grid Background="Transparent">
+                                                                <Ellipse x:Name="Dot" Width="14" Height="14" Margin="16"
+                                                                         HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                                         Fill="{StaticResource OutlineBrush}" />
+                                                                <Border x:Name="Tag" Width="58" Height="20" CornerRadius="10" Margin="14"
+                                                                        HorizontalAlignment="{Binding HorizontalAlignment, ElementName=Dot}"
+                                                                        VerticalAlignment="{Binding VerticalAlignment, ElementName=Dot}"
+                                                                        Background="{StaticResource AccentBrush}" Visibility="Collapsed">
+                                                                    <TextBlock Text="144 FPS" FontFamily="{StaticResource DisplayFont}" FontSize="11.5"
+                                                                               Foreground="{StaticResource InkBrush}"
+                                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                                </Border>
+                                                            </Grid>
+                                                            <ControlTemplate.Triggers>
+                                                                <DataTrigger Binding="{Binding Value}" Value="{x:Static core:HudPosition.TopRight}">
+                                                                    <Setter TargetName="Dot" Property="HorizontalAlignment" Value="Right" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Value}" Value="{x:Static core:HudPosition.BottomLeft}">
+                                                                    <Setter TargetName="Dot" Property="VerticalAlignment" Value="Bottom" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Value}" Value="{x:Static core:HudPosition.BottomRight}">
+                                                                    <Setter TargetName="Dot" Property="HorizontalAlignment" Value="Right" />
+                                                                    <Setter TargetName="Dot" Property="VerticalAlignment" Value="Bottom" />
+                                                                </DataTrigger>
+                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                    <Setter TargetName="Dot" Property="Fill" Value="{StaticResource AccentBrush}" />
+                                                                </Trigger>
+                                                                <Trigger Property="IsSelected" Value="True">
+                                                                    <Setter TargetName="Dot" Property="Visibility" Value="Hidden" />
+                                                                    <Setter TargetName="Tag" Property="Visibility" Value="Visible" />
+                                                                </Trigger>
+                                                            </ControlTemplate.Triggers>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </Style>
+                                        </ListBox.ItemContainerStyle>
+                                    </ListBox>
+                                </Border>
+                                <TextBlock Grid.Row="1" Text="{Binding SelectedItem.Label, ElementName=HudPicker}"
+                                           FontSize="13.5" Foreground="{StaticResource TextPrimaryBrush}" HorizontalAlignment="Center" Margin="0,12,0,0" />
+                            </Grid>
+                            <TextBlock Text="{Binding [HudPositionHint], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource FieldHint}" Margin="0,18,0,0" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <TabItem Style="{StaticResource NavItem}" Header="{Binding [NavSystem], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                         AutomationProperties.Name="{Binding [SectionSystem], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                         Tag="M 1,5 L 9,5 M 13,5 L 17,5 M 1,13 L 5,13 M 9,13 L 17,13 M 9,5 A 2,2 0 1 1 13,5 A 2,2 0 1 1 9,5 M 5,13 A 2,2 0 1 1 9,13 A 2,2 0 1 1 5,13">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <StackPanel Margin="36,34,26,34">
+                            <TextBlock Text="{Binding [SectionSystem], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource PageTitle}" />
+                            <CheckBox Content="{Binding [CheckVSync], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                                      IsChecked="{Binding VSync}" 
+                                      Style="{StaticResource SwitchCheckBox}"
+                                      AutomationProperties.Name="{Binding [CheckVSyncAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
+                            <CheckBox Content="{Binding [CheckCaptureCursor], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                                      IsChecked="{Binding CaptureCursor}" 
+                                      Style="{StaticResource SwitchCheckBox}"
+                                      AutomationProperties.Name="{Binding [CheckCaptureCursorAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
+                            <CheckBox Content="{Binding [CheckClipCursor], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                                      IsChecked="{Binding ClipCursor}" 
+                                      Style="{StaticResource SwitchCheckBox}"
+                                      AutomationProperties.Name="{Binding [CheckClipCursorAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
+                            <CheckBox Content="{Binding [CheckHideSystemCursor], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                                      IsChecked="{Binding HideSystemCursor}" 
+                                      Style="{StaticResource SwitchCheckBox}"
+                                      AutomationProperties.Name="{Binding [CheckHideSystemCursorAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
+                            <Border Style="{StaticResource Hairline}" />
+                            <CheckBox Content="{Binding [CheckMinimizeToTray], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                                      IsChecked="{Binding MinimizeToTrayOnClose}" 
+                                      Style="{StaticResource SwitchCheckBox}"
+                                      AutomationProperties.Name="{Binding [CheckMinimizeToTrayAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
+                            <CheckBox Content="{Binding [CheckStartMinimized], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
+                                      IsChecked="{Binding StartMinimized}" 
+                                      Style="{StaticResource SwitchCheckBox}"
+                                      AutomationProperties.Name="{Binding [CheckStartMinimizedAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
+                            <Border Style="{StaticResource Hairline}" />
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right"
+                                        Content="{Binding HotkeyText}"
+                                        Command="{Binding StartHotkeyRecordCommand}"
+                                        Style="{StaticResource SecondaryButton}"
+                                        FontFamily="{StaticResource DisplayFont}"
+                                        FontSize="15"
+                                        MinWidth="96"
+                                        Margin="20,0,0,0"
+                                        VerticalAlignment="Center"
+                                        AutomationProperties.Name="{Binding [HotkeyButtonAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding [LabelChangeHotkey], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource FieldLabel}" Margin="0,0,0,2" />
+                                    <TextBlock Text="{Binding [HintChangeHotkey], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource FieldHint}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+            </TabControl>
+
+            <!-- ================= RAIL: brand and language ================= -->
+            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Top" Margin="17,28,0,0" IsHitTestVisible="False">
+                <!-- Emblem (matches FutureFrame.ico): stacked frames, the mint one in the middle is the generated one -->
+                <Viewbox Width="37" Height="40">
+                    <Canvas Width="84" Height="90">
+                        <Canvas RenderTransform="1,0,0,1,-8,-6">
+                            <Path Fill="#C99A2E" Data="M 8,69 L 19,63.5 L 50,79 L 81,63.5 L 92,69 L 92,75 L 50,96 L 8,75 Z" />
+                            <Path Fill="{StaticResource AccentBrush}" Data="M 8,69 L 19,63.5 L 50,79 L 81,63.5 L 92,69 L 50,90 Z" />
+                            <Path Fill="#4FA886" Data="M 8,48 L 19,42.5 L 50,58 L 81,42.5 L 92,48 L 92,54 L 50,75 L 8,54 Z" />
+                            <Path Fill="{StaticResource SuccessBrush}" Data="M 8,48 L 19,42.5 L 50,58 L 81,42.5 L 92,48 L 50,69 Z" />
+                            <Path Fill="#C99A2E" Data="M 50,6 L 92,27 L 92,33 L 50,54 L 8,33 L 8,27 Z" />
+                            <Path Fill="{StaticResource AccentBrush}" Data="M 50,6 L 92,27 L 50,48 L 8,27 Z" />
+                            <Path Fill="{StaticResource InkBrush}" Data="M 42,17.5 L 42,36.5 L 66,24.5 Z" />
+                        </Canvas>
                     </Canvas>
                 </Viewbox>
+                <TextBlock x:Name="BrandName" Text="FutureFrame"
+                           FontFamily="{StaticResource DisplayFont}" FontSize="18"
+                           VerticalAlignment="Center" Margin="13,0,0,0" />
+            </StackPanel>
 
-                <!-- App Title & Active Profile Pill -->
-                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <WrapPanel VerticalAlignment="Center">
-                        <TextBlock Text="FutureFrame"
-                                   Foreground="{StaticResource TextPrimaryBrush}"
-                                   FontSize="21"
-                                   FontWeight="Bold"
-                                   VerticalAlignment="Center" />
-                        <Border Background="#2D4F47"
-                                BorderBrush="#518B77"
-                                BorderThickness="1"
-                                CornerRadius="6"
-                                Padding="8,2"
-                                Margin="10,0,0,0"
-                                VerticalAlignment="Center">
-                            <TextBlock Text="v1.6.3 • FSR • NIS • OFA • Adaptive FG"
-                                       Foreground="{StaticResource AccentBrush}"
-                                       FontSize="11"
-                                       FontWeight="SemiBold" />
-                        </Border>
-                        <Border Background="#0C1615"
-                                BorderBrush="#335857"
-                                BorderThickness="1"
-                                CornerRadius="6"
-                                Padding="8,2"
-                                Margin="8,0,0,0"
-                                VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="{Binding [HeroProfilePrefix], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" />
-                                <TextBlock Text="{Binding SelectedProfile.Name}" Foreground="{StaticResource TextPrimaryBrush}" FontSize="11" FontWeight="SemiBold" />
-                            </StackPanel>
-                        </Border>
-                    </WrapPanel>
-                    <TextBlock Text="{Binding [HeroSubtitle], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                               Style="{StaticResource FieldHint}"
-                               Margin="0,3,0,0" />
-                </StackPanel>
-
-                <!-- Primary Action CTA + Language Switcher + Shortcut Badge -->
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <!-- PT / EN Language Pill Switcher -->
-                    <Border Background="#0C1615"
-                            BorderBrush="#386160"
-                            BorderThickness="1.2"
-                            CornerRadius="9"
-                            Padding="6,4"
-                            Margin="0,0,22,0"
-                            VerticalAlignment="Center"
-                            AutomationProperties.Name="{Binding [LangSwitcherAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}">
-                        <StackPanel>
-                            <TextBlock Text="{Binding [LangBadgeLabel], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                       Foreground="{StaticResource TextSecondaryBrush}"
-                                       FontSize="9.5"
-                                       FontWeight="Bold"
-                                       HorizontalAlignment="Center"
-                                       Margin="0,0,0,3" />
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                <Button Content="PT"
-                                        Command="{Binding SetPortugueseCommand}"
-                                        ToolTip="{Binding [LangPtTooltip], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                        Cursor="Hand"
-                                        FontSize="11.5"
-                                        Padding="10,3"
-                                        BorderThickness="0">
-                                    <Button.Style>
-                                        <Style TargetType="Button">
-                                            <Setter Property="Background" Value="Transparent" />
-                                            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
-                                            <Setter Property="Opacity" Value="0.72" />
-                                            <Setter Property="FontWeight" Value="SemiBold" />
-                                            <Setter Property="Template">
-                                                <Setter.Value>
-                                                    <ControlTemplate TargetType="Button">
-                                                        <Border Background="{TemplateBinding Background}"
-                                                                CornerRadius="5"
-                                                                Padding="{TemplateBinding Padding}">
-                                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                        </Border>
-                                                    </ControlTemplate>
-                                                </Setter.Value>
-                                            </Setter>
-                                            <Style.Triggers>
-                                                <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter Property="Background" Value="#1D2625" />
-                                                    <Setter Property="Opacity" Value="1.0" />
-                                                </Trigger>
-                                                <DataTrigger Binding="{Binding IsPortuguese}" Value="True">
-                                                    <Setter Property="Background" Value="{StaticResource AccentBrush}" />
-                                                    <Setter Property="Foreground" Value="#0D1615" />
-                                                    <Setter Property="Opacity" Value="1.0" />
-                                                    <Setter Property="FontWeight" Value="Bold" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Button.Style>
-                                </Button>
-                                <Button Content="EN"
-                                        Command="{Binding SetEnglishCommand}"
-                                        ToolTip="{Binding [LangEnTooltip], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                        Cursor="Hand"
-                                        FontSize="11.5"
-                                        Padding="10,3"
-                                        BorderThickness="0">
-                                    <Button.Style>
-                                        <Style TargetType="Button">
-                                            <Setter Property="Background" Value="Transparent" />
-                                            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
-                                            <Setter Property="Opacity" Value="0.72" />
-                                            <Setter Property="FontWeight" Value="SemiBold" />
-                                            <Setter Property="Template">
-                                                <Setter.Value>
-                                                    <ControlTemplate TargetType="Button">
-                                                        <Border Background="{TemplateBinding Background}"
-                                                                CornerRadius="5"
-                                                                Padding="{TemplateBinding Padding}">
-                                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                        </Border>
-                                                    </ControlTemplate>
-                                                </Setter.Value>
-                                            </Setter>
-                                            <Style.Triggers>
-                                                <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter Property="Background" Value="#1D2625" />
-                                                    <Setter Property="Opacity" Value="1.0" />
-                                                </Trigger>
-                                                <DataTrigger Binding="{Binding IsEnglish}" Value="True">
-                                                    <Setter Property="Background" Value="{StaticResource AccentBrush}" />
-                                                    <Setter Property="Foreground" Value="#0D1615" />
-                                                    <Setter Property="Opacity" Value="1.0" />
-                                                    <Setter Property="FontWeight" Value="Bold" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Button.Style>
-                                </Button>
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
-
-                    <Border Background="#0C1615"
-                            BorderBrush="#2B4C4B"
-                            BorderThickness="1"
-                            CornerRadius="8"
-                            Padding="10,6"
-                            Margin="0,0,10,0"
-                            VerticalAlignment="Center"
-                            ToolTip="{Binding [InGameShortcutTooltip], Source={x:Static core:Localization.Instance}, Mode=OneWay}">
-                        <StackPanel>
-                            <TextBlock Text="{Binding [InGameShortcutLabel], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Foreground="{StaticResource TextMutedBrush}" FontSize="9.5" FontWeight="Bold" HorizontalAlignment="Center" />
-                            <TextBlock Text="{Binding HotkeyText}" Foreground="{StaticResource AccentBrush}" FontFamily="Consolas" FontSize="12.5" FontWeight="Bold" HorizontalAlignment="Center" />
-                        </StackPanel>
-                    </Border>
-
-                    <Button x:Name="ActionBtn"
-                            Content="{Binding ActionButtonText}"
-                            Command="{Binding ToggleScalingCommand}"
-                            AutomationProperties.Name="{Binding [ActionBtnAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                            MinWidth="180">
+            <StackPanel x:Name="LanguagePanel" Grid.Column="0" VerticalAlignment="Bottom" Margin="24,0,0,22"
+                        AutomationProperties.Name="{Binding [LangSwitcherAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}">
+                <StackPanel x:Name="LanguageButtons" Orientation="Horizontal" Margin="-7,0,0,4">
+                    <Button Content="PT" Command="{Binding SetPortugueseCommand}" ToolTip="{Binding [LangPtTooltip], Source={x:Static core:Localization.Instance}, Mode=OneWay}">
                         <Button.Style>
-                            <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+                            <Style TargetType="Button" BasedOn="{StaticResource LanguageButton}">
                                 <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsBusyOrActive}" Value="True">
-                                        <Setter Property="Background" Value="{StaticResource WarningBrush}" />
-                                        <Setter Property="Foreground" Value="#0D1615" />
+                                    <DataTrigger Binding="{Binding IsPortuguese}" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button Content="EN" Command="{Binding SetEnglishCommand}" ToolTip="{Binding [LangEnTooltip], Source={x:Static core:Localization.Instance}, Mode=OneWay}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource LanguageButton}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsEnglish}" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </Button.Style>
                     </Button>
                 </StackPanel>
-            </Grid>
-        </Border>
+                <TextBlock x:Name="VersionText" Text="v1.6.3" Foreground="{StaticResource TextMutedBrush}" FontSize="12" />
+            </StackPanel>
 
-        <!-- 2. QUICK 1-2-3 HOW-TO STRIP -->
-        <Border Grid.Row="1"
-                Background="#152827"
-                BorderBrush="#264443"
-                BorderThickness="1"
-                CornerRadius="10"
-                Padding="14,9"
-                Margin="0,0,0,12">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-
-                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Style="{StaticResource StepCircle}">
-                        <TextBlock Text="1" Foreground="{StaticResource AccentBrush}" FontSize="11.5" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
-                    <TextBlock VerticalAlignment="Center" FontSize="12" TextWrapping="Wrap">
-                        <Run Text="{Binding [Step1Pre], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Foreground="{StaticResource TextSecondaryBrush}" /><Run Text="{Binding [Step1Bold], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Foreground="{StaticResource TextPrimaryBrush}" FontWeight="SemiBold" /><Run Text="{Binding [Step1Post], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Foreground="{StaticResource TextSecondaryBrush}" />
-                    </TextBlock>
-                </StackPanel>
-
-                <TextBlock Grid.Column="1" Text="›" Foreground="{StaticResource TextMutedBrush}" FontSize="16" Margin="10,0" VerticalAlignment="Center" />
-
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Style="{StaticResource StepCircle}">
-                        <TextBlock Text="2" Foreground="{StaticResource AccentBrush}" FontSize="11.5" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
-                    <TextBlock VerticalAlignment="Center" FontSize="12" TextWrapping="Wrap">
-                        <Run Text="{Binding [Step2Pre], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Foreground="{StaticResource TextSecondaryBrush}" /><Run Text="{Binding [Step2Bold1], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Foreground="{StaticResource TextPrimaryBrush}" FontWeight="SemiBold" /><Run Text="{Binding [Step2Mid], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Foreground="{StaticResource TextSecondaryBrush}" /><Run Text="{Binding [Step2Bold2], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Foreground="{StaticResource TextPrimaryBrush}" FontWeight="SemiBold" />
-                    </TextBlock>
-                </StackPanel>
-
-                <TextBlock Grid.Column="3" Text="›" Foreground="{StaticResource TextMutedBrush}" FontSize="16" Margin="10,0" VerticalAlignment="Center" />
-
-                <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Style="{StaticResource StepCircle}">
-                        <TextBlock Text="3" Foreground="{StaticResource AccentBrush}" FontSize="11.5" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
-                    <TextBlock VerticalAlignment="Center" FontSize="12" TextWrapping="Wrap">
-                        <Run Text="{Binding [Step3Pre], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Foreground="{StaticResource TextSecondaryBrush}" /><Run Text="{Binding HotkeyText, Mode=OneWay}" Foreground="{StaticResource AccentBrush}" FontWeight="Bold" />
-                    </TextBlock>
-                </StackPanel>
-            </Grid>
-        </Border>
-
-        <!-- 3. DISMISSIBLE ERROR BANNER -->
-        <Border Grid.Row="2"
-                Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}"
-                Background="#3A2022"
-                BorderBrush="{StaticResource DangerBrush}"
-                BorderThickness="1"
-                CornerRadius="10"
-                Padding="14,10"
-                Margin="0,0,0,12">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0"
-                           Text="{Binding ErrorMessage}"
-                           Foreground="#FFD6D6"
-                           FontSize="12.5"
-                           TextWrapping="Wrap"
-                           VerticalAlignment="Center" />
-                <Button Grid.Column="1"
-                        Content="{Binding [BtnGotIt], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                        Command="{Binding DismissErrorCommand}"
-                        Style="{StaticResource SecondaryButton}"
-                        Margin="12,0,0,0"
-                        AutomationProperties.Name="{Binding [DismissErrorAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
-            </Grid>
-        </Border>
-
-        <!-- 4. MAIN RESPONSIVE TWO-COLUMN CONTENT -->
-        <ScrollViewer Grid.Row="3"
-                      VerticalScrollBarVisibility="Auto"
-                      HorizontalScrollBarVisibility="Disabled"
-                      Padding="0,0,4,0"
-                      SizeChanged="OnContentScrollSizeChanged">
-            <Grid x:Name="ColumnsGrid">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition x:Name="ColLeft" Width="*" />
-                    <ColumnDefinition x:Name="ColGap" Width="14" />
-                    <ColumnDefinition x:Name="ColRight" Width="*" />
-                </Grid.ColumnDefinitions>
+            <!-- ================= STAGE: start, status, hotkey ================= -->
+            <Grid Grid.Column="2" Margin="26,24,14,24">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <!-- ================= LEFT COLUMN ================= -->
-                <StackPanel x:Name="LeftPanel" Grid.Row="0" Grid.Column="0">
+                <TextBlock Grid.Row="0" TextAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="13" Margin="44,4,0,0">
+                    <Run Text="{Binding [HeroProfilePrefix], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Foreground="{StaticResource TextMutedBrush}" /><Run Text="{Binding SelectedProfile.Name, Mode=OneWay}" />
+                </TextBlock>
 
-                    <!-- CARD A: Upscaling Espacial (Most used setting right at top-left!) -->
-                    <Border Style="{StaticResource CardBorder}" Margin="0,0,0,14">
-                        <StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
-                                <Border Style="{StaticResource HeaderIconBadge}">
-                                    <Path Data="M 3,13 L 13,3 M 7,3 L 13,3 L 13,9"
-                                          Stroke="{StaticResource AccentBrush}" StrokeThickness="1.8"
-                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                          Width="16" Height="16" Stretch="Uniform"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                </Border>
-                                <TextBlock Text="{Binding [SectionUpscaling], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource SectionTitle}" />
-                            </StackPanel>
+                <StackPanel Grid.Row="1" VerticalAlignment="Center">
+                    <Viewbox x:Name="DialBox" MaxWidth="264" StretchDirection="DownOnly">
+                        <Grid Width="264" Height="264">
+                            <Ellipse Stroke="{StaticResource LineBrush}" StrokeThickness="1" />
+                            <Ellipse Margin="20" StrokeThickness="2">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Stroke" Value="{StaticResource LineBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsCountingDown}" Value="True">
+                                                <Setter Property="Stroke" Value="{StaticResource WarningBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                <Setter Property="Stroke" Value="{StaticResource SuccessBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+                            <Button x:Name="ActionBtn"
+                                    Margin="40"
+                                    Content="{Binding ActionButtonText}"
+                                    Command="{Binding ToggleScalingCommand}"
+                                    AutomationProperties.Name="{Binding [ActionBtnAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource DialButton}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsBusyOrActive}" Value="True">
+                                                <Setter Property="Background" Value="{StaticResource WarningBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                        </Grid>
+                    </Viewbox>
 
-                            <TextBlock Text="{Binding [LabelQualityAlgorithm], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource FieldLabel}" Margin="0,0,0,6" />
-                            <ComboBox ItemsSource="{Binding ScalingTypes}"
-                                      SelectedValue="{Binding ScalingType}"
-                                      SelectedValuePath="Value"
-                                      DisplayMemberPath="Label"
-                                      Margin="0,0,0,8"
-                                      AutomationProperties.Name="{Binding [ScalingTypeAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
-
-                            <!-- Dynamic explanation of the chosen upscaler -->
-                            <Border Style="{StaticResource InfoBox}" Margin="0,0,0,14">
-                                <TextBlock Text="{Binding SelectedScalingDescription}" Style="{StaticResource FieldHint}" />
-                            </Border>
-
-                            <TextBlock Text="{Binding [LabelScreenFit], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource FieldLabel}" Margin="0,0,0,6" />
-                            <ComboBox ItemsSource="{Binding ScaleModes}"
-                                      SelectedValue="{Binding ScaleMode}"
-                                      SelectedValuePath="Value"
-                                      DisplayMemberPath="Label"
-                                      Margin="0,0,0,14"
-                                      AutomationProperties.Name="{Binding [ScaleModeAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
-
-                            <!-- Custom Factor Slider -->
-                            <StackPanel Visibility="{Binding IsCustomScaleMode, Converter={StaticResource BoolToVis}}"
-                                        Margin="0,0,0,14">
-                                <DockPanel Margin="0,0,0,4">
-                                    <TextBlock Text="{Binding [LabelScaleMultiplier], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource FieldLabel}" />
-                                    <TextBlock Text="{Binding CustomFactor, StringFormat={}{0:0.00}×}"
-                                               Foreground="{StaticResource AccentBrush}"
-                                               FontFamily="Consolas"
-                                               FontSize="13"
-                                               FontWeight="Bold"
-                                               HorizontalAlignment="Right" />
-                                </DockPanel>
-                                <Slider Minimum="1.0" Maximum="4.0"
-                                        TickFrequency="0.25"
-                                        SmallChange="0.05" LargeChange="0.25"
-                                        Value="{Binding CustomFactor}"
-                                        AutomationProperties.Name="{Binding [CustomFactorAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
-                            </StackPanel>
-
-                            <!-- Sharpness Slider -->
-                            <StackPanel IsEnabled="{Binding IsSharpnessApplicable}">
-                                <DockPanel Margin="0,0,0,4">
-                                    <TextBlock Text="{Binding [LabelSharpness], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource FieldLabel}" />
-                                    <TextBlock Text="{Binding SharpnessPercent, StringFormat={}{0}%}"
-                                               Foreground="{StaticResource AccentBrush}"
-                                               FontFamily="Consolas"
-                                               FontSize="13"
-                                               FontWeight="Bold"
-                                               HorizontalAlignment="Right" />
-                                </DockPanel>
-                                <Slider Minimum="0.0" Maximum="1.0"
-                                        SmallChange="0.05" LargeChange="0.1"
-                                        Value="{Binding Sharpness}"
-                                        AutomationProperties.Name="{Binding [SharpnessAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
-                                <TextBlock Text="{Binding [SharpnessHint], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                           Style="{StaticResource FieldHint}"
-                                           Margin="0,4,0,0" />
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- CARD B: Target Window Selection -->
-                    <Border Style="{StaticResource CardBorder}" Margin="0,0,0,14">
-                        <StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
-                                <Border Style="{StaticResource HeaderIconBadge}">
-                                    <Path Data="M 2,4 L 14,4 L 14,13 L 2,13 Z M 2,7 L 14,7"
-                                          Stroke="{StaticResource AccentBrush}" StrokeThickness="1.6"
-                                          Width="15" Height="15" Stretch="Uniform"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                </Border>
-                                <TextBlock Text="{Binding [SectionTargetWindow], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource SectionTitle}" />
-                            </StackPanel>
-
-                            <RadioButton Content="{Binding [RadioAutoDetect], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                         IsChecked="{Binding UseForegroundCountdown}"
-                                         Margin="0,0,0,8"
-                                         AutomationProperties.Name="{Binding [RadioAutoDetectAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
-
-                            <Grid Margin="27,0,0,14" IsEnabled="{Binding UseForegroundCountdown}">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="42" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="0" Text="{Binding [LabelSwitchDelay], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource FieldHint}" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                <Slider Grid.Column="1"
-                                        Minimum="0" Maximum="10"
-                                        TickFrequency="1" IsSnapToTickEnabled="True"
-                                        Value="{Binding StartDelaySeconds}"
-                                        VerticalAlignment="Center"
-                                        AutomationProperties.Name="{Binding [CountdownSecondsAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
-                                <TextBlock Grid.Column="2"
-                                           Text="{Binding StartDelaySeconds, StringFormat={}{0}s}"
-                                           Foreground="{StaticResource AccentBrush}"
-                                           FontFamily="Consolas"
-                                           FontWeight="Bold"
-                                           HorizontalAlignment="Right"
-                                           VerticalAlignment="Center" />
-                            </Grid>
-
-                            <RadioButton Content="{Binding [RadioManualWindow], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                         IsChecked="{Binding UseExplicitWindow}"
-                                         Margin="0,0,0,8"
-                                         AutomationProperties.Name="{Binding [RadioManualWindowAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
-
-                            <Grid Margin="27,0,0,0" IsEnabled="{Binding UseExplicitWindow}">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <ComboBox Grid.Column="0"
-                                          ItemsSource="{Binding Windows}"
-                                          SelectedItem="{Binding SelectedWindow}"
-                                          DisplayMemberPath="DisplayName"
-                                          AutomationProperties.Name="{Binding [WindowsListAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
-                                <Button Grid.Column="1"
-                                        Content="{Binding [BtnRefresh], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                        Command="{Binding RefreshWindowsCommand}"
-                                        Style="{StaticResource SecondaryButton}"
-                                        Margin="8,0,0,0"
-                                        ToolTip="{Binding [BtnRefreshTooltip], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                        AutomationProperties.Name="{Binding [BtnRefreshAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
-                            </Grid>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- CARD C: Per-Game Profiles & Auto-Scale -->
-                    <Border Style="{StaticResource CardBorder}" Margin="0,0,0,14">
-                        <StackPanel>
-                            <DockPanel Margin="0,0,0,12">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Border Style="{StaticResource HeaderIconBadge}">
-                                        <Path Data="M 8,2 L 10,6 L 14,6.5 L 11,9.5 L 11.8,14 L 8,11.8 L 4.2,14 L 5,9.5 L 2,6.5 L 6,6 Z"
-                                              Stroke="{StaticResource AccentBrush}" StrokeThickness="1.5"
-                                              Width="15" Height="15" Stretch="Uniform"
-                                              HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Border>
-                                    <TextBlock Text="{Binding [SectionProfiles], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource SectionTitle}" />
-                                </StackPanel>
-
-                                <CheckBox Content="Auto-Scale"
-                                          IsChecked="{Binding AutoScaleEnabled}"
-                                          Style="{StaticResource SwitchCheckBox}"
-                                          HorizontalAlignment="Right"
-                                          Margin="0"
-                                          ToolTip="{Binding [AutoScaleToggleTooltip], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                          AutomationProperties.Name="{Binding [AutoScaleToggleAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
-                            </DockPanel>
-
-                            <TextBlock Text="{Binding [ProfileEditingHint], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                       Style="{StaticResource FieldHint}"
-                                       Margin="0,0,0,6" />
-
-                            <Grid Margin="0,0,0,10">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <ComboBox Grid.Column="0"
-                                          ItemsSource="{Binding Profiles}"
-                                          SelectedItem="{Binding SelectedProfile}"
-                                          DisplayMemberPath="DisplayLabel"
-                                          AutomationProperties.Name="{Binding [ProfileSelectAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
-                                <Button Grid.Column="1"
-                                        Content="{Binding [BtnDelete], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                        Command="{Binding DeleteProfileCommand}"
-                                        Style="{StaticResource SecondaryButton}"
-                                        Margin="8,0,0,0"
-                                        ToolTip="{Binding [BtnDeleteTooltip], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                        AutomationProperties.Name="{Binding [BtnDeleteAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
-                            </Grid>
-
-                            <CheckBox Content="{Binding [CheckProfileAutoScale], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                      IsChecked="{Binding SelectedProfileAutoScale}"
-                                      Visibility="{Binding IsCustomProfileSelected, Converter={StaticResource BoolToVis}}"
-                                      Style="{StaticResource SwitchCheckBox}"
-                                      Margin="0,0,0,10"
-                                      AutomationProperties.Name="{Binding [CheckProfileAutoScaleAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
-
-                            <Separator Background="{StaticResource BorderBrush}" Margin="0,2,0,10" />
-
-                            <TextBlock Text="{Binding [ProfileAddHint], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                       Style="{StaticResource FieldHint}"
-                                       Margin="0,0,0,6" />
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBox Grid.Column="0"
-                                         Text="{Binding NewProfileProcess, UpdateSourceTrigger=PropertyChanged}"
-                                         Height="34"
-                                         ToolTip="{Binding [NewProfileProcessTooltip], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                         AutomationProperties.Name="{Binding [NewProfileProcessAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
-                                <Button Grid.Column="1"
-                                        Content="{Binding [BtnUseOpenWindow], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                        Command="{Binding FillProfileFromWindowCommand}"
-                                        Style="{StaticResource SecondaryButton}"
-                                        Margin="6,0,0,0"
-                                        ToolTip="{Binding [BtnUseOpenWindowTooltip], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                        AutomationProperties.Name="{Binding [BtnUseOpenWindowAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
-                                <Button Grid.Column="2"
-                                        Content="{Binding [BtnCreateProfile], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                        Command="{Binding CreateProfileCommand}"
-                                        Style="{StaticResource SecondaryButton}"
-                                        Margin="6,0,0,0"
-                                        AutomationProperties.Name="{Binding [BtnCreateProfileAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
-                            </Grid>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-
-                <!-- ================= RIGHT COLUMN ================= -->
-                <StackPanel x:Name="RightPanel" Grid.Row="0" Grid.Column="2">
-
-                    <!-- CARD D: Frame Generation -->
-                    <Border Style="{StaticResource CardBorder}" Margin="0,0,0,14">
-                        <StackPanel>
-                            <DockPanel Margin="0,0,0,14">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Border Style="{StaticResource HeaderIconBadge}">
-                                        <Path Data="M 9,2 L 3,9 L 8,9 L 7,15 L 13,8 L 8,8 Z"
-                                              Stroke="{StaticResource AccentBrush}" StrokeThickness="1.5"
-                                              StrokeLineJoin="Round"
-                                              Width="15" Height="15" Stretch="Uniform"
-                                              HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Border>
-                                    <TextBlock Text="{Binding [SectionFrameGen], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource SectionTitle}" />
-                                </StackPanel>
-
-                                <Border CornerRadius="6"
-                                        BorderThickness="1"
-                                        Padding="8,2"
-                                        HorizontalAlignment="Right"
-                                        VerticalAlignment="Center"
-                                        ToolTip="{Binding HardwareEngineBadgeTooltip}">
-                                    <Border.Style>
-                                        <Style TargetType="Border">
-                                            <Setter Property="Background" Value="#0C1615" />
-                                            <Setter Property="BorderBrush" Value="#386160" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsNvidiaOfaAvailable}" Value="True">
-                                                    <Setter Property="Background" Value="#1C3A34" />
-                                                    <Setter Property="BorderBrush" Value="#4A8F7B" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Border.Style>
-                                    <StackPanel Orientation="Horizontal">
-                                        <Ellipse Width="6.5" Height="6.5" VerticalAlignment="Center" Margin="0,0,6,0">
-                                            <Ellipse.Style>
-                                                <Style TargetType="Ellipse">
-                                                    <Setter Property="Fill" Value="{StaticResource AccentBrush}" />
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsNvidiaOfaAvailable}" Value="True">
-                                                            <Setter Property="Fill" Value="#7FD8B4" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Ellipse.Style>
-                                        </Ellipse>
-                                        <TextBlock Text="{Binding HardwareEngineBadgeText}" FontSize="10.5" FontWeight="SemiBold">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock">
-                                                    <Setter Property="Foreground" Value="#F3D994" />
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsNvidiaOfaAvailable}" Value="True">
-                                                            <Setter Property="Foreground" Value="#7FD8B4" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
-                                    </StackPanel>
-                                </Border>
-                            </DockPanel>
-
-                            <TextBlock Text="{Binding [LabelMultiplyMode], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource FieldLabel}" Margin="0,0,0,6" />
-                            <ComboBox ItemsSource="{Binding FrameGenModes}"
-                                      SelectedValue="{Binding FrameGen}"
-                                      SelectedValuePath="Value"
-                                      DisplayMemberPath="Label"
-                                      Margin="0,0,0,12"
-                                      AutomationProperties.Name="{Binding [FrameGenModeAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
-
-                            <!-- Adaptive Target FPS Slider -->
-                            <StackPanel Visibility="{Binding IsAdaptiveFrameGen, Converter={StaticResource BoolToVis}}"
-                                        Margin="0,0,0,12">
-                                <DockPanel Margin="0,0,0,4">
-                                    <TextBlock Text="{Binding [LabelAdaptiveTargetFps], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource FieldLabel}" />
-                                    <TextBlock Text="{Binding AdaptiveTargetFps, StringFormat={}{0} FPS}"
-                                               Foreground="{StaticResource AccentBrush}"
-                                               FontFamily="Consolas"
-                                               FontSize="13"
-                                               FontWeight="Bold"
-                                               HorizontalAlignment="Right" />
-                                </DockPanel>
-                                <Slider Minimum="30" Maximum="560"
-                                        TickFrequency="1" IsSnapToTickEnabled="True"
-                                        SmallChange="1" LargeChange="10"
-                                        Value="{Binding AdaptiveTargetFps}"
-                                        AutomationProperties.Name="{Binding [AdaptiveTargetFpsAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
-                                <TextBlock Text="{Binding [AdaptiveTargetFpsHint], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                           Style="{StaticResource FieldHint}"
-                                           Margin="0,4,0,0" />
-                            </StackPanel>
-
-                            <StackPanel IsEnabled="{Binding IsFrameGenActive}" Margin="0,0,0,8">
-                                <TextBlock Text="{Binding [LabelFrameGenEngine], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource FieldLabel}" Margin="0,0,0,6" />
-                                <ComboBox ItemsSource="{Binding FrameGenEngines}"
-                                          SelectedValue="{Binding FrameGenEngine}"
-                                          SelectedValuePath="Value"
-                                          DisplayMemberPath="Label"
-                                          AutomationProperties.Name="{Binding [FrameGenEngineAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
-                            </StackPanel>
-
-                            <Border Style="{StaticResource InfoBox}">
-                                <StackPanel>
-                                    <TextBlock Text="{Binding SelectedFrameGenDescription}" Style="{StaticResource FieldHint}" />
-                                    <TextBlock Text="{Binding SelectedFrameGenEngineDescription}"
-                                               Style="{StaticResource FieldHint}"
-                                               Visibility="{Binding IsFrameGenActive, Converter={StaticResource BoolToVis}}"
-                                               Margin="0,5,0,0" />
-                                    <TextBlock Text="{Binding [EngineNvidiaOfaFallbackWarning], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                               Visibility="{Binding ShowNvidiaOfaFallbackWarning, Converter={StaticResource BoolToVis}}"
-                                               Foreground="#E67E3C"
-                                               FontSize="11"
-                                               TextWrapping="Wrap"
-                                               Margin="0,5,0,0" />
-                                    <TextBlock Text="{Binding [FrameGenTip], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                               Foreground="#A5E4CA"
-                                               FontSize="11"
-                                               TextWrapping="Wrap"
-                                               Margin="0,6,0,0" />
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- CARD E: In-Game HUD (FPS, Frametime ms & Screen Corner) -->
-                    <Border Style="{StaticResource CardBorder}" Margin="0,0,0,14">
-                        <StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                                <Border Style="{StaticResource HeaderIconBadge}">
-                                    <Path Data="M 2,12 L 5,8 L 8,10 L 13,4"
-                                          Stroke="{StaticResource AccentBrush}" StrokeThickness="1.8"
-                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
-                                          Width="15" Height="15" Stretch="Uniform"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                </Border>
-                                <TextBlock Text="{Binding [SectionHud], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource SectionTitle}" />
-                            </StackPanel>
-
-                            <CheckBox Content="{Binding [CheckShowFps], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                      IsChecked="{Binding ShowFps}"
-                                      Style="{StaticResource SwitchCheckBox}"
-                                      AutomationProperties.Name="{Binding [CheckShowFpsAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
-
-                            <CheckBox Content="{Binding [CheckShowFrametime], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                      IsChecked="{Binding ShowFrametime}"
-                                      IsEnabled="{Binding ShowFps}"
-                                      Style="{StaticResource SwitchCheckBox}"
-                                      Margin="0,4,0,12"
-                                      AutomationProperties.Name="{Binding [CheckShowFrametimeAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
-
-                            <Grid IsEnabled="{Binding ShowFps}">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="0"
-                                           Text="{Binding [LabelHudPosition], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                           Style="{StaticResource FieldLabel}"
-                                           Margin="0,0,12,0" />
-                                <ComboBox Grid.Column="1"
-                                          ItemsSource="{Binding HudPositions}"
-                                          SelectedValue="{Binding HudPosition}"
-                                          SelectedValuePath="Value"
-                                          DisplayMemberPath="Label"
-                                          AutomationProperties.Name="{Binding [HudPositionAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
-                            </Grid>
-                            <TextBlock Text="{Binding [HudPositionHint], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                       Style="{StaticResource FieldHint}"
-                                       Margin="0,6,0,0" />
-                        </StackPanel>
-                    </Border>
-
-                    <!-- CARD F: Display, Cursor, System Tray & Hotkey -->
-                    <Border Style="{StaticResource CardBorder}" Margin="0,0,0,14">
-                        <StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                                <Border Style="{StaticResource HeaderIconBadge}">
-                                    <Path Data="M 8,2 L 8,4 M 8,12 L 8,14 M 2,8 L 4,8 M 12,8 L 14,8 M 5,8 A 3,3 0 1 1 11,8 A 3,3 0 1 1 5,8"
-                                          Stroke="{StaticResource AccentBrush}" StrokeThickness="1.6"
-                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                          Width="15" Height="15" Stretch="Uniform"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                </Border>
-                                <TextBlock Text="{Binding [SectionSystem], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource SectionTitle}" />
-                            </StackPanel>
-
-                            <CheckBox Content="{Binding [CheckVSync], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                      IsChecked="{Binding VSync}"
-                                      Style="{StaticResource SwitchCheckBox}"
-                                      AutomationProperties.Name="{Binding [CheckVSyncAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
-
-                            <CheckBox Content="{Binding [CheckCaptureCursor], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                      IsChecked="{Binding CaptureCursor}"
-                                      Style="{StaticResource SwitchCheckBox}"
-                                      AutomationProperties.Name="{Binding [CheckCaptureCursorAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
-
-                            <CheckBox Content="{Binding [CheckClipCursor], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                      IsChecked="{Binding ClipCursor}"
-                                      Style="{StaticResource SwitchCheckBox}"
-                                      AutomationProperties.Name="{Binding [CheckClipCursorAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
-
-                            <CheckBox Content="{Binding [CheckHideSystemCursor], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                      IsChecked="{Binding HideSystemCursor}"
-                                      Style="{StaticResource SwitchCheckBox}"
-                                      AutomationProperties.Name="{Binding [CheckHideSystemCursorAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
-
-                            <Separator Background="{StaticResource BorderBrush}" Margin="0,10,0,10" />
-
-                            <CheckBox Content="{Binding [CheckMinimizeToTray], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                      IsChecked="{Binding MinimizeToTrayOnClose}"
-                                      Style="{StaticResource SwitchCheckBox}"
-                                      AutomationProperties.Name="{Binding [CheckMinimizeToTrayAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
-
-                            <CheckBox Content="{Binding [CheckStartMinimized], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                      IsChecked="{Binding StartMinimized}"
-                                      Style="{StaticResource SwitchCheckBox}"
-                                      AutomationProperties.Name="{Binding [CheckStartMinimizedAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
-
-                            <Separator Background="{StaticResource BorderBrush}" Margin="0,10,0,12" />
-
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding [LabelChangeHotkey], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Style="{StaticResource FieldLabel}" />
-                                    <TextBlock Text="{Binding [HintChangeHotkey], Source={x:Static core:Localization.Instance}, Mode=OneWay}"
-                                               Style="{StaticResource FieldHint}" />
-                                </StackPanel>
-                                <Button Grid.Column="1"
-                                        Content="{Binding HotkeyText}"
-                                        Command="{Binding StartHotkeyRecordCommand}"
-                                        Style="{StaticResource SecondaryButton}"
-                                        MinWidth="148"
-                                        VerticalAlignment="Center"
-                                        AutomationProperties.Name="{Binding [HotkeyButtonAutoName], Source={x:Static core:Localization.Instance}, Mode=OneWay}" />
-                            </Grid>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-            </Grid>
-        </ScrollViewer>
-
-        <!-- 5. LIVE TELEMETRY & STATUS FOOTER -->
-        <Border Grid.Row="4"
-                Background="#182D2C"
-                BorderBrush="#2B4C4B"
-                BorderThickness="1"
-                CornerRadius="11"
-                Padding="15,10"
-                Margin="0,10,0,0">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-
-                <Ellipse Grid.Column="0" Width="10" Height="10" VerticalAlignment="Center" Margin="0,0,10,0">
-                    <Ellipse.Style>
-                        <Style TargetType="Ellipse">
-                            <Setter Property="Fill" Value="{StaticResource TextMutedBrush}" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                    <Setter Property="Fill" Value="{StaticResource SuccessBrush}" />
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding IsCountingDown}" Value="True">
-                                    <Setter Property="Fill" Value="{StaticResource WarningBrush}" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Ellipse.Style>
-                </Ellipse>
-
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBlock Text="{Binding StatusTitle}"
-                               Foreground="{StaticResource TextPrimaryBrush}"
-                               FontWeight="Bold"
-                               FontSize="12.5" />
-                    <TextBlock Text=" — "
-                               Foreground="{StaticResource TextMutedBrush}"
-                               FontSize="12.5" />
+                               FontFamily="{StaticResource DisplayFont}" FontSize="19"
+                               TextAlignment="Center" TextWrapping="Wrap" Margin="0,18,0,6" />
                     <TextBlock Text="{Binding StatusDetail}"
-                               Foreground="{StaticResource TextSecondaryBrush}"
-                               FontSize="12.5"
-                               TextTrimming="CharacterEllipsis"
-                               MaxWidth="460" />
+                               Style="{StaticResource FieldHint}"
+                               TextAlignment="Center" TextTrimming="CharacterEllipsis"
+                               MaxWidth="250" MaxHeight="72" />
+                    <TextBlock Text="{Binding TelemetryText}"
+                               FontFamily="{StaticResource DisplayFont}" FontSize="13"
+                               Foreground="{StaticResource SuccessBrush}"
+                               TextAlignment="Center" TextWrapping="Wrap" Margin="0,12,0,0" />
                 </StackPanel>
 
-                <Border Grid.Column="2"
-                        Background="#0C1615"
-                        BorderBrush="#335857"
-                        BorderThickness="1"
-                        CornerRadius="6"
-                        Padding="10,3"
-                        VerticalAlignment="Center">
-                    <TextBlock Text="{Binding TelemetryText}"
-                               Foreground="{StaticResource TextSecondaryBrush}"
-                               FontFamily="Consolas"
-                               FontSize="12"
-                               FontWeight="SemiBold" />
-                </Border>
+                <StackPanel Grid.Row="2" HorizontalAlignment="Center" Background="Transparent" ToolTip="{Binding [InGameShortcutTooltip], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Margin="44,0,0,0">
+                    <TextBlock Text="{Binding [InGameShortcutLabel], Source={x:Static core:Localization.Instance}, Mode=OneWay}" Foreground="{StaticResource TextMutedBrush}" FontSize="12.5" TextAlignment="Center" />
+                    <TextBlock Text="{Binding HotkeyText}" FontFamily="{StaticResource DisplayFont}" FontSize="22" TextAlignment="Center" TextWrapping="Wrap" Margin="0,2,0,0" />
+                </StackPanel>
             </Grid>
-        </Border>
+        </Grid>
     </Grid>
 </Window>

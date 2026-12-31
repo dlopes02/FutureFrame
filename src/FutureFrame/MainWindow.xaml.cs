@@ -2,7 +2,9 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using FutureFrame.Core;
+using FutureFrame.Interop;
 using FutureFrame.Services;
 using FutureFrame.ViewModels;
 
@@ -33,6 +35,7 @@ public partial class MainWindow : Window
 
     private void OnSourceInitialized(object? sender, EventArgs e)
     {
+        Native.UseDarkTitleBar(new WindowInteropHelper(this).Handle, 0x0C, 0x16, 0x15);
         _hotkeyService.Attach(this);
         _hotkeyService.Pressed += _vm.HandleGlobalHotkey;
         _vm.HotkeyChanged += RegisterHotkeyOrNotify;
@@ -112,24 +115,31 @@ public partial class MainWindow : Window
             _vm.ApplyRecordedHotkey(recorded);
     }
 
-    private void OnContentScrollSizeChanged(object sender, SizeChangedEventArgs e)
+    private void OnShellSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        // Responsive layout: switch seamlessly between 2 columns (>= 740px) and 1 stacked column (< 740px).
-        bool narrow = e.NewSize.Width < 740;
-        if (narrow)
-        {
-            ColGap.Width = new GridLength(0);
-            ColRight.Width = new GridLength(0);
-            Grid.SetColumn(RightPanel, 0);
-            Grid.SetRow(RightPanel, 1);
-        }
-        else
-        {
-            ColGap.Width = new GridLength(14);
-            ColRight.Width = new GridLength(1, GridUnitType.Star);
-            Grid.SetColumn(RightPanel, 2);
-            Grid.SetRow(RightPanel, 0);
-        }
+        // Below 900px the rail collapses to icons and the stage narrows, so the settings keep their room.
+        bool compact = e.NewSize.Width < 900;
+        RailColumn.Width = new GridLength(compact ? 72 : 190);
+        StageColumn.Width = new GridLength(compact ? 262 : 330);
+        Pages.Tag = compact ? "compact" : null;
+        BrandName.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        LanguageButtons.Orientation = compact
+            ? System.Windows.Controls.Orientation.Vertical
+            : System.Windows.Controls.Orientation.Horizontal;
+        LanguagePanel.Margin = new Thickness(compact ? 18 : 24, 0, 0, 22);
+
+        // Low windows still have to fit the error strip above the rail and the stage.
+        bool low = e.NewSize.Height < 600;
+        Pages.Padding = new Thickness(0, low ? 80 : 104, 0, 0);
+        VersionText.Visibility = low ? Visibility.Collapsed : Visibility.Visible;
+        DialBox.MaxWidth = low ? 180 : 264;
+    }
+
+    /// <summary>Ctrl+click can clear a ListBox; these lists always need one option selected.</summary>
+    private void OnOptionSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.ListBox { SelectedItem: null } list && e.RemovedItems.Count > 0)
+            list.SelectedItem = e.RemovedItems[0];
     }
 
     private void OnWindowClosing(object? sender, CancelEventArgs e)
