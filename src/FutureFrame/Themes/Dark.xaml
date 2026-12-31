@@ -12,7 +12,7 @@
     <Color x:Key="AccentHoverColor">#F3D994</Color>
     <Color x:Key="DangerColor">#C03A45</Color>
     <Color x:Key="SuccessColor">#7FD8B4</Color>
-    <Color x:Key="WarningColor">#F08A4B</Color>
+    <Color x:Key="WarningColor">#E67E3C</Color>
     <Color x:Key="TextPrimaryColor">#F3F7F5</Color>
     <Color x:Key="TextSecondaryColor">#B8C8C4</Color>
     <Color x:Key="TextMutedColor">#8FA39F</Color>
