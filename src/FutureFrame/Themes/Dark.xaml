@@ -231,7 +231,6 @@
             <Setter.Value>
                 <ControlTemplate TargetType="TabItem">
                     <Grid x:Name="Row" Cursor="Hand" Height="46" Margin="14,1,0,1" Background="Transparent">
-                        <Border x:Name="Tongue" CornerRadius="23,0,0,23" Background="{StaticResource BgBrush}" Visibility="Collapsed" />
                         <StackPanel Orientation="Horizontal" Margin="16,0,0,0">
                             <Path x:Name="Icon"
                                   Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
@@ -247,7 +246,6 @@
                             <Setter TargetName="Icon" Property="Stroke" Value="{StaticResource TextPrimaryBrush}" />
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="Tongue" Property="Visibility" Value="Visible" />
                             <Setter TargetName="Icon" Property="Stroke" Value="{StaticResource AccentBrush}" />
                             <Setter TargetName="Label" Property="TextElement.Foreground" Value="{StaticResource TextPrimaryBrush}" />
                         </Trigger>

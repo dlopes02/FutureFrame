@@ -3,6 +3,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
 using FutureFrame.Core;
 using FutureFrame.Interop;
 using FutureFrame.Services;
@@ -16,6 +18,9 @@ public partial class MainWindow : Window
     private readonly GlobalHotkeyService _hotkeyService = new();
     private readonly TrayIconService _tray = new();
     private bool _isExiting;
+
+    /// <summary>Height of a NavItem row plus its margins (Themes/Dark.xaml).</summary>
+    private const double NavItemPitch = 48;
 
     public MainWindow()
     {
@@ -143,6 +148,55 @@ public partial class MainWindow : Window
         Pages.Padding = new Thickness(0, low ? 80 : 104, 0, 0);
         VersionText.Visibility = low ? Visibility.Collapsed : Visibility.Visible;
         DialBox.MaxWidth = low ? 180 : Math.Max(264, stage - 90);
+    }
+
+    /// <summary>Slides the menu highlight to the new page and lets its sections rise in one after the other.</summary>
+    private void OnPageChanged(object sender, SelectionChangedEventArgs e)
+    {
+        // The lists inside the pages bubble the same event.
+        if (e.OriginalSource != Pages || Pages.SelectedItem is not TabItem page)
+            return;
+
+        bool animate = IsLoaded && SystemParameters.ClientAreaAnimation;
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+
+        if (Pages.Template.FindName("NavTongue", Pages) is Border tongue)
+        {
+            double target = Pages.SelectedIndex * NavItemPitch;
+            if (tongue.RenderTransform is not TranslateTransform { IsFrozen: false } slide)
+                tongue.RenderTransform = slide = new TranslateTransform();
+            slide.BeginAnimation(TranslateTransform.YProperty,
+                new DoubleAnimation(target, TimeSpan.FromMilliseconds(animate ? 300 : 0)) { EasingFunction = ease });
+        }
+
+        if (!animate || page.Content is not ScrollViewer { Content: System.Windows.Controls.Panel sections })
+            return;
+
+        // Going down the menu the content comes from below, going up it comes from above.
+        int previous = e.RemovedItems.Count > 0 ? Pages.Items.IndexOf(e.RemovedItems[0]) : -1;
+        double offset = Pages.SelectedIndex > previous ? 24 : -24;
+        for (int i = 0; i < sections.Children.Count; i++)
+        {
+            UIElement section = sections.Children[i];
+            TimeSpan start = TimeSpan.FromMilliseconds(Math.Min(i, 8) * 25);
+            TimeSpan end = start + TimeSpan.FromMilliseconds(300);
+
+            DoubleAnimationUsingKeyFrames Enter(double from, double to) => new()
+            {
+                FillBehavior = FillBehavior.Stop,
+                KeyFrames =
+                {
+                    new DiscreteDoubleKeyFrame(from, TimeSpan.Zero),
+                    new LinearDoubleKeyFrame(from, start),
+                    new EasingDoubleKeyFrame(to, end, ease),
+                },
+            };
+
+            var rise = new TranslateTransform();
+            section.RenderTransform = rise;
+            rise.BeginAnimation(TranslateTransform.YProperty, Enter(offset, 0));
+            section.BeginAnimation(OpacityProperty, Enter(0, (double)section.GetAnimationBaseValue(OpacityProperty)));
+        }
     }
 
     /// <summary>Ctrl+click can clear a ListBox; these lists always need one option selected.</summary>

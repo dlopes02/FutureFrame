@@ -63,7 +63,7 @@
                   Data="M 24,0 C 6,28 0,40 0,50 C 0,60 6,72 24,100 L 100,100 L 100,0 Z" />
 
             <!-- ================= PAGES ================= -->
-            <TabControl x:Name="Pages" Grid.Column="0" Grid.ColumnSpan="2" TabStripPlacement="Left" Padding="0,104,0,0" Background="Transparent">
+            <TabControl x:Name="Pages" Grid.Column="0" Grid.ColumnSpan="2" TabStripPlacement="Left" Padding="0,104,0,0" Background="Transparent" SelectionChanged="OnPageChanged">
                 <TabControl.Template>
                     <ControlTemplate TargetType="TabControl">
                         <Grid>
@@ -71,11 +71,14 @@
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <StackPanel IsItemsHost="True"
-                                        Width="{Binding ActualWidth, ElementName=Rail}"
-                                        Margin="{TemplateBinding Padding}"
-                                        KeyboardNavigation.TabNavigation="Once"
-                                        KeyboardNavigation.DirectionalNavigation="Cycle" />
+                            <Grid Width="{Binding ActualWidth, ElementName=Rail}" Margin="{TemplateBinding Padding}">
+                                <!-- Highlight of the current page: slides from one item to the next -->
+                                <Border x:Name="NavTongue" Height="46" VerticalAlignment="Top" Margin="14,1,0,0"
+                                        CornerRadius="23,0,0,23" Background="{StaticResource BgBrush}" />
+                                <StackPanel IsItemsHost="True"
+                                            KeyboardNavigation.TabNavigation="Once"
+                                            KeyboardNavigation.DirectionalNavigation="Cycle" />
+                            </Grid>
                             <ContentPresenter x:Name="PART_SelectedContentHost" Grid.Column="1" ContentSource="SelectedContent" />
                         </Grid>
                     </ControlTemplate>
