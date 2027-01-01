@@ -549,7 +549,7 @@
                         </Button.Style>
                     </Button>
                 </StackPanel>
-                <TextBlock x:Name="VersionText" Text="v1.6.4" Foreground="{StaticResource TextMutedBrush}" FontSize="12" />
+                <TextBlock x:Name="VersionText" Text="v1.6.5" Foreground="{StaticResource TextMutedBrush}" FontSize="12" />
             </StackPanel>
 
             <!-- ================= STAGE: start, status, hotkey ================= -->
