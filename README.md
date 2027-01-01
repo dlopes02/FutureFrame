@@ -12,7 +12,7 @@ Inspirado no *Lossless Scaling*, o **FutureFrame** permite correr jogos ou aplic
   - Recorte automático da área cliente (remove barra de título e bordas da janela).
   - Desativação automática da borda amarela de captura no Windows 11.
   - Exclusão de captura no *overlay* (`WDA_EXCLUDEFROMCAPTURE`) — zero efeito de espelho infinito.
-- **7 Modos de Escalonamento em GPU (HLSL Shader Model 5.0)**:
+- **7 Modos de Ampliação em GPU (HLSL Shader Model 5.0)**:
   - **NVIDIA Image Scaling (NIS)** — *upscaler* direcional de 6 taps + nitidez adaptativa (compute shader oficial da NVIDIA, MIT). Funciona em qualquer GPU; suporta até 2× (acima disso usa FSR automaticamente).
   - **AMD FSR 1.0 (EASU + RCAS)** — *upscaling* espacial adaptativo a arestas + filtro de nitidez *Robust Contrast-Adaptive Sharpening* com anti-*ringing*.
   - **Bicubic (Catmull-Rom)** — interpolação bicúbica otimizada de 9 amostras bilineares + RCAS opcional.
@@ -27,18 +27,18 @@ Inspirado no *Lossless Scaling*, o **FutureFrame** permite correr jogos ou aplic
   - **HLSL Qualidade (Protege o HUD)**: *Optical Flow* hierárquico universal em GPU (`1/4` e `1/16`) com suavização bilateral (`PSFlowSmooth`), proteção anti-HUD e **deteção automática de cortes de cena (`PSSceneCut`)**.
   - **HLSL Ultraleve (Máx. FPS)**: grelha compacta (`1/8` e `1/32`) de custo mínimo na GPU para portáteis, iGPUs ou jogos próximos de 99% de utilização.
   - Suporta **2×** (`60 → 120 FPS`), **3×** (`40 → 120 FPS`), **4×** (`45 → 180 FPS`), **5×** (`48 → 240 FPS`) e **Adaptativo** (`→ 144/180 FPS`), com alternância de motor **em tempo real** e indicação no HUD (`FG 2× OFA` / `FG →180 OFA` / `HLSL-Q` / `HLSL-F`).
-- **Perfis por Jogo e Escala Automática (*Auto-Scale*)**:
+- **Perfis por Jogo e Ampliação Automática (*Auto-Scale*)**:
   - Guarda configurações independentes por executável do jogo (ex.: *FSR + FG 2×* num jogo 3D, *Integer* num jogo 2D).
-  - A **escala automática** deteta automaticamente quando o jogo configurado entra em foco e ativa o escalonamento sem precisares de tocar em nada.
+  - A **ampliação automática** deteta automaticamente quando o jogo configurado entra em foco e ativa a ampliação sem precisares de tocar em nada.
 - **Ícone junto do relógio (*system tray*)**:
-  - Fechar a janela no **X** minimiza o FutureFrame para o ícone junto ao relógio do Windows (mantendo o atalho global e a escala automática ativos em segundo plano), com menu rápido (*Abrir*, *Iniciar/Parar*, *Sair*) e opção de iniciar minimizado.
+  - Fechar a janela no **X** minimiza o FutureFrame para o ícone junto ao relógio do Windows (mantendo o atalho global e a ampliação automática ativos em segundo plano), com menu rápido (*Abrir*, *Iniciar/Parar*, *Sair*) e opção de iniciar minimizado.
 - **Overlay Click-Through & Controlo de Cursor**:
   - Janela `DXGI FlipDiscard` composta via **DirectComposition** *topmost* transparente a eventos de rato/teclado (`WS_EX_NOREDIRECTIONBITMAP | WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_NOACTIVATE`) com suporte a Hardware Independent Flip e VRR/*tearing* quando VSync está desligado.
   - **HUD Direct2D/DirectWrite personalizável** com FPS reais → finais, **frametime em milissegundos (`ms`)**, algoritmo/escala e escolha de **qualquer um dos 4 cantos do ecrã**.
   - Opções para capturar cursor, confinar o cursor à área do jogo (*Clip Cursor*) e ocultar o cursor nativo com reposição automática garantida (`CursorGuard`).
 - **Interface WPF Escura, Idioma PT/EN & Atalho Global**:
   - Alternância de idioma **Português / Inglês (PT/EN)** em tempo real no menu lateral.
-  - Modo de contagem decrescente automática (clica em **Escalar**, alterna para o jogo e o FutureFrame bloqueia na janela em foco) ou seleção direta de janela.
+  - Modo de contagem decrescente automática (clica em **Ampliar**, alterna para o jogo e o FutureFrame bloqueia na janela em foco) ou seleção direta de janela.
   - Atalho global configurável (por omissão `Ctrl+Alt+S`) para iniciar/parar dentro do jogo.
   - Alterações de algoritmo, nitidez, VSync e HUD aplicadas **em tempo real** sem reiniciar a sessão.
 
@@ -67,9 +67,9 @@ Inspirado no *Lossless Scaling*, o **FutureFrame** permite correr jogos ou aplic
    - **Algoritmo**: `AMD FSR 1.0` para jogos 3D modernos, ou `Inteiro (Píxeis Exatos)` para jogos 2D / *pixel art*.
    - **Nitidez (RCAS)**: ajusta ao teu gosto (ex.: `50%`).
    - **Geração de Frames**: `2×`–`5×` para multiplicar a taxa de frames, `Adaptativo` para manter um alvo fixo de FPS (30–560 FPS), ou `Desativado` para latência mínima.
-3. Ativa o escalonamento de uma de duas formas:
+3. Ativa a ampliação de uma de duas formas:
    - **Atalho Global (mais prático)**: entra no jogo e prime **`Ctrl+Alt+S`** para ativar (e volta a premir `Ctrl+Alt+S` para parar).
-   - **Contagem Decrescente**: clica em **Escalar em 5s** no FutureFrame e alterna (`Alt+Tab`) para a janela do jogo.
+   - **Contagem Decrescente**: clica em **Ampliar em 5s** no FutureFrame e alterna (`Alt+Tab`) para a janela do jogo.
 
 ---
 
