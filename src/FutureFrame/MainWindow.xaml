@@ -15,6 +15,10 @@
         PreviewKeyDown="OnWindowPreviewKeyDown">
 
     <Grid SizeChanged="OnShellSizeChanged">
+    <Grid>
+        <Grid.LayoutTransform>
+            <ScaleTransform x:Name="ShellScale" />
+        </Grid.LayoutTransform>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -565,7 +569,7 @@
                 </TextBlock>
 
                 <StackPanel Grid.Row="1" VerticalAlignment="Center">
-                    <Viewbox x:Name="DialBox" MaxWidth="264" StretchDirection="DownOnly">
+                    <Viewbox x:Name="DialBox" MaxWidth="264">
                         <Grid Width="264" Height="264">
                             <Ellipse Stroke="{StaticResource LineBrush}" StrokeThickness="1" />
                             <Ellipse Margin="20" StrokeThickness="2">
@@ -620,5 +624,6 @@
                 </StackPanel>
             </Grid>
         </Grid>
+    </Grid>
     </Grid>
 </Window>

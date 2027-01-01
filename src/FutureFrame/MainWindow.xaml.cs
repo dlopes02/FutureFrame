@@ -117,10 +117,20 @@ public partial class MainWindow : Window
 
     private void OnShellSizeChanged(object sender, SizeChangedEventArgs e)
     {
+        // Everything grows and shrinks with the window, measured against its default client area.
+        // Below 0.9 the text would be too small to read, so the layout recomposes instead.
+        double scale = Math.Max(0.9, Math.Min(e.NewSize.Width / 1004, e.NewSize.Height / 721));
+        if (Math.Abs(scale - 1) < 0.02) scale = 1;
+        ShellScale.ScaleX = ShellScale.ScaleY = scale;
+        double width = e.NewSize.Width / scale;
+        double height = e.NewSize.Height / scale;
+
         // Below 900px the rail collapses to icons and the stage narrows, so the settings keep their room.
-        bool compact = e.NewSize.Width < 900;
+        bool compact = width < 900;
+        // On wide windows the stage and its button take a share of the spare width.
+        double stage = compact ? 262 : 330 + Math.Clamp((width - 1004) * 0.3, 0, 130);
         RailColumn.Width = new GridLength(compact ? 72 : 190);
-        StageColumn.Width = new GridLength(compact ? 262 : 330);
+        StageColumn.Width = new GridLength(stage);
         Pages.Tag = compact ? "compact" : null;
         BrandName.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
         LanguageButtons.Orientation = compact
@@ -129,10 +139,10 @@ public partial class MainWindow : Window
         LanguagePanel.Margin = new Thickness(compact ? 18 : 24, 0, 0, 22);
 
         // Low windows still have to fit the error strip above the rail and the stage.
-        bool low = e.NewSize.Height < 600;
+        bool low = height < 600;
         Pages.Padding = new Thickness(0, low ? 80 : 104, 0, 0);
         VersionText.Visibility = low ? Visibility.Collapsed : Visibility.Visible;
-        DialBox.MaxWidth = low ? 180 : 264;
+        DialBox.MaxWidth = low ? 180 : Math.Max(264, stage - 90);
     }
 
     /// <summary>Ctrl+click can clear a ListBox; these lists always need one option selected.</summary>
