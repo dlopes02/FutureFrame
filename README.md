@@ -24,8 +24,8 @@ Inspirado no *Lossless Scaling*, o **FutureFrame** permite correr jogos ou aplic
   - **Adaptativo (Alvo de FPS)**: escolhe um objetivo fixo de FPS (30–560 FPS, ex.: `144`, `180` ou `540 FPS`) e o *pacer* contínuo de fase gera dinamicamente os frames necessários mesmo quando os FPS do jogo oscilam.
   - **Automático (Recomendado)**: deteta e ativa automaticamente o chip dedicado **NVIDIA Optical Flow Accelerator (OFA)** em GPUs RTX 20/30/40/50, ou recua de forma transparente para **HLSL Qualidade** nas restantes GPUs (AMD, Intel, GTX).
   - **NVIDIA OFA (Hardware RTX)**: integra diretamente a API `nvofapi64.dll` (SDK 5.0 Direct3D 11, grelha `4×4`, precisão sub-píxel `S10.5`) com custo quase nulo nos shaders + **proteção anti-HUD estático** para evitar distorção em minimapas, barras de vida e menus.
-  - **HLSL Qualidade (Protege o HUD)**: *Optical Flow* hierárquico universal em GPU (`1/4` e `1/16`) com suavização bilateral (`PSFlowSmooth`), proteção anti-HUD e **deteção automática de cortes de cena (`PSSceneCut`)**.
-  - **HLSL Ultraleve (Máx. FPS)**: grelha compacta (`1/8` e `1/32`) de custo mínimo na GPU para portáteis, iGPUs ou jogos próximos de 99% de utilização.
+  - **HLSL Qualidade (AMD, Intel e Anime)**: *Optical Flow* hierárquico universal em GPU (`1/4` e `1/16`) com suavização bilateral (`PSFlowSmooth`), proteção anti-HUD e **deteção automática de cortes de cena (`PSSceneCut`)**.
+  - **HLSL Leve (Placas Mais Modestas)**: grelha mais compacta (`1/8` e `1/32`), um pouco mais leve do que o HLSL Qualidade, para portáteis e iGPUs sem RTX. Também protege o HUD.
   - Suporta **2×** (`60 → 120 FPS`), **3×** (`40 → 120 FPS`), **4×** (`45 → 180 FPS`), **5×** (`48 → 240 FPS`) e **Adaptativo** (`→ 144/180 FPS`), com alternância de motor **em tempo real** e indicação no HUD (`FG 2× OFA` / `FG →180 OFA` / `HLSL-Q` / `HLSL-F`).
 - **Perfis por Jogo e Ampliação Automática (*Auto-Scale*)**:
   - Guarda configurações independentes por executável do jogo (ex.: *FSR + FG 2×* num jogo 3D, *Integer* num jogo 2D).
@@ -66,7 +66,7 @@ Inspirado no *Lossless Scaling*, o **FutureFrame** permite correr jogos ou aplic
 2. Abre o **FutureFrame** e escolhe:
    - **Algoritmo**: `AMD FSR 1.0` para jogos 3D modernos, ou `Inteiro (Píxeis Exatos)` para jogos 2D / *pixel art*.
    - **Nitidez (RCAS)**: ajusta ao teu gosto (ex.: `50%`).
-   - **Geração de Frames**: `2×`–`5×` para multiplicar a taxa de frames, `Adaptativo` para manter um alvo fixo de FPS (30–560 FPS), ou `Desativado` para latência mínima.
+   - **Geração de Frames**: `2×`–`5×` para multiplicar a taxa de frames, `Adaptativo` para manter um alvo fixo de FPS (30–560 FPS), ou `Desativado` para a menor latência.
 3. Ativa a ampliação de uma de duas formas:
    - **Atalho Global (mais prático)**: entra no jogo e prime **`Ctrl+Alt+S`** para ativar (e volta a premir `Ctrl+Alt+S` para parar).
    - **Contagem Decrescente**: clica em **Ampliar em 5s** no FutureFrame e alterna (`Alt+Tab`) para a janela do jogo.
