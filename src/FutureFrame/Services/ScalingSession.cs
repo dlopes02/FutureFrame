@@ -3,6 +3,7 @@ using FutureFrame.Capture;
 using FutureFrame.Core;
 using FutureFrame.Interop;
 using FutureFrame.Rendering;
+using SharpGen.Runtime;
 using Vortice.Direct3D11;
 using Vortice.DXGI;
 using Vortice.Mathematics;
@@ -49,7 +50,7 @@ public sealed class ScalingSession : IDisposable
         {
             Name = "FutureFrame.RenderThread",
             IsBackground = true,
-            Priority = ThreadPriority.AboveNormal,
+            Priority = ThreadPriority.Highest,
         };
         _thread.Start();
     }
@@ -60,7 +61,43 @@ public sealed class ScalingSession : IDisposable
     {
         string? stopReason = null;
         Native.timeBeginPeriod(1);
+        Native.SetRealTimeScheduling(true);
+        IntPtr scheduling = Native.EnterGameScheduling();
+        try
+        {
+            for (int attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    RunSession();
+                    break;
+                }
+                catch (SharpGenException ex) when (IsDeviceLost(ex) && attempt < 3 && !_cts.IsCancellationRequested)
+                {
+                    // Driver reset or update: everything was released, start again on the new device.
+                    _cts.Token.WaitHandle.WaitOne(1000);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            stopReason = ex.Message;
+        }
+        finally
+        {
+            Native.LeaveGameScheduling(scheduling);
+            Native.SetRealTimeScheduling(false);
+            Native.timeEndPeriod(1);
+            SessionEnded?.Invoke(stopReason);
+        }
+    }
 
+    private static bool IsDeviceLost(SharpGenException ex)
+        => ex.ResultCode == Vortice.DXGI.ResultCode.DeviceRemoved || ex.ResultCode == Vortice.DXGI.ResultCode.DeviceReset ||
+           ex.ResultCode == Vortice.DXGI.ResultCode.DeviceHung || ex.ResultCode == Vortice.DXGI.ResultCode.DriverInternalError;
+
+    private void RunSession()
+    {
         OverlayWindow? overlay = null;
         GpuContext? gpu = null;
         IDXGISwapChain1? swapChain = null;
@@ -70,6 +107,8 @@ public sealed class ScalingSession : IDisposable
         FrameInterpolator? interpolator = null;
         WindowCapture? capture = null;
         RenderTexture?[] history = [null, null];
+        RenderTexture? incoming = null;
+        RepeatedFrameFilter? frameFilter = null;
         RenderTexture? interpTex = null;
 
         try
@@ -85,6 +124,7 @@ public sealed class ScalingSession : IDisposable
                 throw new InvalidOperationException(Localization.Get("ErrMonitorNotDetermined"));
 
             gpu = GpuContext.Create(useWarp: false);
+            gpu.RaisePriority();
 
             bool allowTearing = CheckTearingSupport(gpu.Device, out var dxgiFactory);
             const uint SwapBufferCount = 3;
@@ -110,15 +150,8 @@ public sealed class ScalingSession : IDisposable
                 dxgiFactory.MakeWindowAssociation(overlay.Hwnd, WindowAssociationFlags.IgnoreAltEnter);
             }
 
-            if (swapChain.QueryInterfaceOrNull<IDXGISwapChain2>() is { } sc2)
-            {
-                using (sc2)
-                {
-                    try { sc2.MaximumFrameLatency = 2; } catch { }
-                }
-            }
-
             hud = new HudRenderer();
+            frameFilter = new RepeatedFrameFilter(gpu);
             scaler = new Scaler(gpu);
             interpolator = new FrameInterpolator(gpu, _settings.FrameGenEngine);
 
@@ -141,16 +174,19 @@ public sealed class ScalingSession : IDisposable
             var outFps = new FpsCounter(1.0);
             var intervalEst = new FrameIntervalEstimator();
             var adaptivePacer = new AdaptiveFramePacer();
-            var adaptiveScratch = new List<(long DueTicks, float Time)>(12);
+            var fixedPacer = new FixedFramePacer();
+            var slots = new List<(long DueTicks, float Time)>(16);
 
-            // Scheduled sub-frames for 2x..5x (e.g. for 4x: t=2/4, 3/4, then real frame t=1).
+            // Frames still to be shown for the current pair (e.g. for 4x: t=1/4, 2/4, 3/4, then the real frame t=1).
             var scheduledSteps = new Queue<(long DueTicks, float Time)>();
             long lastStatsEmit = Stopwatch.GetTimestamp();
             long statsPeriod = Stopwatch.Frequency / 4; // 4 Hz telemetry & periodic Win32 checks
             long currentStepTicks = Stopwatch.Frequency / 120;
             string hudText = "FutureFrame";
 
+            using var timer = new FrameTimer();
             var waitHandles = new WaitHandle[] { capture.FrameEvent, _cts.Token.WaitHandle };
+            var timedWaitHandles = new WaitHandle[] { capture.FrameEvent, _cts.Token.WaitHandle, timer };
 
             while (!_cts.IsCancellationRequested)
             {
@@ -169,6 +205,7 @@ public sealed class ScalingSession : IDisposable
                     interpolator.Reset();
                     intervalEst.Reset();
                     adaptivePacer.Reset();
+                    fixedPacer.Reset();
                     scheduledSteps.Clear();
                     lastFgMode = curSettings.FrameGen;
                     lastFgEngine = curSettings.FrameGenEngine;
@@ -181,16 +218,15 @@ public sealed class ScalingSession : IDisposable
                     lastAdaptiveTarget = curSettings.AdaptiveTargetFps;
                 }
 
-                // Hybrid wait: sleep until ~2.5ms before due time, then spin-wait briefly for jitter-free pacing.
+                // Hybrid wait: sleep until ~1ms before due time, then spin-wait briefly for jitter-free pacing.
                 if (scheduledSteps.Count > 0)
                 {
                     long due = scheduledSteps.Peek().DueTicks;
                     double remMs = (due - Stopwatch.GetTimestamp()) * 1000.0 / Stopwatch.Frequency;
-                    if (remMs > 2.5)
+                    if (remMs > 1.5)
                     {
-                        int sleepMs = (int)Math.Min(16, Math.Floor(remMs - 2.0));
-                        if (sleepMs > 0)
-                            WaitHandle.WaitAny(waitHandles, sleepMs);
+                        timer.Start(Math.Min(16, remMs - 1.0));
+                        WaitHandle.WaitAny(timedWaitHandles, 100);
                     }
                     else if (remMs > 0)
                     {
@@ -215,115 +251,77 @@ public sealed class ScalingSession : IDisposable
 
                 long now = Stopwatch.GetTimestamp();
 
-                // Check for a newly captured frame.
-                using var frame = capture.TryGetLatestFrame();
-                if (frame != null)
+                // Copy a newly captured frame and give its buffer back to the capture right away.
+                bool newFrame = false;
+                using (var frame = capture.TryGetLatestFrame())
+                {
+                    if (frame != null)
+                    {
+                        using var rawTex = WindowCapture.GetTexture(frame);
+                        var desc = rawTex.Description;
+                        var (cx, cy, cw, ch) = capture.GetClientCrop((int)desc.Width, (int)desc.Height);
+                        if (cw > 0 && ch > 0)
+                        {
+                            if (cw != srcW || ch != srcH)
+                            {
+                                srcW = cw;
+                                srcH = ch;
+                                interpolator.Reset();
+                                fixedPacer.Reset();
+                                adaptivePacer.Reset();
+                            }
+
+                            var slot = RenderTexture.Ensure(ref incoming, gpu.Device, cw, ch, Format.B8G8R8A8_UNorm);
+                            var box = new Box(cx, cy, 0, cx + cw, cy + ch, 1);
+                            gpu.Context.CopySubresourceRegion(slot.Texture, 0, 0, 0, 0, rawTex, 0, box);
+
+                            newFrame = !(curSettings.FrameGen.IsEnabled() && frameFilter.ShouldSkip(
+                                _targetHwnd, histIdx >= 0 ? history[histIdx] : null, slot));
+                            if (newFrame)
+                            {
+                                histIdx = (histIdx + 1) & 1;
+                                (history[histIdx], incoming) = (slot, history[histIdx]);
+                                if (curSettings.FrameGen.IsEnabled()) capFps.Tick(now);
+                                intervalEst.AddFrame(frame.SystemRelativeTime);
+                            }
+                        }
+                    }
+                }
+
+                if (newFrame && history[histIdx] is { } newSlot)
                 {
                     scheduledSteps.Clear();
+                    slots.Clear();
 
-                    using var rawTex = WindowCapture.GetTexture(frame);
-                    var desc = rawTex.Description;
-                    var (cx, cy, cw, ch) = capture.GetClientCrop((int)desc.Width, (int)desc.Height);
-
-                    if (cw > 0 && ch > 0)
+                    if (curSettings.FrameGen.IsEnabled())
                     {
-                        if (cw != srcW || ch != srcH)
+                        interpolator.PushFrame(newSlot.Srv, srcW, srcH);
+                        // The real interval of the game/video must be known, so that its actual FPS is multiplied.
+                        if (interpolator.CanInterpolate && intervalEst.HasEstimate)
                         {
-                            srcW = cw;
-                            srcH = ch;
-                            interpolator.Reset();
-                        }
-
-                        histIdx = (histIdx + 1) & 1;
-                        var dstSlot = RenderTexture.Ensure(ref history[histIdx], gpu.Device, cw, ch, Format.B8G8R8A8_UNorm);
-                        var box = new Box(cx, cy, 0, cx + cw, cy + ch, 1);
-                        gpu.Context.CopySubresourceRegion(dstSlot.Texture, 0, 0, 0, 0, rawTex, 0, box);
-
-                        capFps.Tick(now);
-                        intervalEst.AddFrame(frame.SystemRelativeTime);
-
-                        if (curSettings.FrameGen.IsEnabled())
-                        {
-                            interpolator.PushFrame(dstSlot.Srv, srcW, srcH);
                             if (curSettings.FrameGen == FrameGenMode.Adaptive)
                             {
-                                if (interpolator.CanInterpolate && intervalEst.HasEstimate && history[histIdx ^ 1] is { } prevSlot)
-                                {
-                                    adaptiveScratch.Clear();
-                                    if (adaptivePacer.Schedule(now, intervalEst.IntervalMs, curSettings.AdaptiveTargetFps,
-                                        Stopwatch.Frequency, adaptiveScratch, out currentStepTicks) && adaptiveScratch.Count > 0)
-                                    {
-                                        int startIdx = 0;
-                                        var first = adaptiveScratch[0];
-                                        if (first.DueTicks <= now)
-                                        {
-                                            startIdx = 1;
-                                            if (first.Time <= 0.01f)
-                                            {
-                                                PresentFrame(gpu, swapChain, backbufferRtv!, scaler, hud, prevSlot.Srv,
-                                                    srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps, isIntermediate: true);
-                                            }
-                                            else if (first.Time >= 0.99f)
-                                            {
-                                                PresentFrame(gpu, swapChain, backbufferRtv!, scaler, hud, dstSlot.Srv,
-                                                    srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps, isIntermediate: false);
-                                            }
-                                            else
-                                            {
-                                                var mid = RenderTexture.Ensure(ref interpTex, gpu.Device, srcW, srcH, Format.B8G8R8A8_UNorm);
-                                                interpolator.Interpolate(prevSlot.Srv, dstSlot.Srv, mid, first.Time);
-                                                PresentFrame(gpu, swapChain, backbufferRtv!, scaler, hud, mid.Srv,
-                                                    srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps, isIntermediate: true);
-                                            }
-                                        }
-
-                                        for (int i = startIdx; i < adaptiveScratch.Count; i++)
-                                            scheduledSteps.Enqueue(adaptiveScratch[i]);
-                                    }
-                                    else
-                                    {
-                                        PresentFrame(gpu, swapChain, backbufferRtv!, scaler, hud, dstSlot.Srv,
-                                            srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps, isIntermediate: false);
-                                    }
-                                }
-                                else
-                                {
-                                    PresentFrame(gpu, swapChain, backbufferRtv!, scaler, hud, dstSlot.Srv,
-                                        srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps, isIntermediate: false);
-                                }
+                                adaptivePacer.Schedule(now, intervalEst.IntervalMs, curSettings.AdaptiveTargetFps,
+                                    Stopwatch.Frequency, slots, out currentStepTicks);
                             }
                             else
                             {
-                                int mult = curSettings.FrameGen.Multiplier();
-                                // Wait until we have measured the real live interval of the game/video (2 frames)
-                                // so we always multiply its actual FPS rather than a hardcoded 60 FPS assumption.
-                                if (interpolator.CanInterpolate && intervalEst.HasEstimate && history[histIdx ^ 1] is { } prevSlot)
-                                {
-                                    long anchor = now;
-                                    var mid = RenderTexture.Ensure(ref interpTex, gpu.Device, srcW, srcH, Format.B8G8R8A8_UNorm);
-                                    interpolator.Interpolate(prevSlot.Srv, dstSlot.Srv, mid, 1f / mult);
-
-                                    PresentFrame(gpu, swapChain, backbufferRtv!, scaler, hud, mid.Srv,
-                                        srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps, isIntermediate: true);
-
-                                    // Anchor sub-frames to exact arrival time so render overhead never shifts the cadence.
-                                    double stepMs = Math.Clamp(intervalEst.IntervalMs / mult, 0.5, 100.0);
-                                    currentStepTicks = (long)(stepMs * Stopwatch.Frequency / 1000.0);
-                                    for (int k = 2; k <= mult; k++)
-                                        scheduledSteps.Enqueue((anchor + currentStepTicks * (k - 1), k / (float)mult));
-                                }
-                                else
-                                {
-                                    PresentFrame(gpu, swapChain, backbufferRtv!, scaler, hud, dstSlot.Srv,
-                                        srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps, isIntermediate: false);
-                                }
+                                fixedPacer.Schedule(now, intervalEst.IntervalMs, curSettings.FrameGen.Multiplier(),
+                                    Stopwatch.Frequency, slots, out currentStepTicks);
                             }
                         }
-                        else
-                        {
-                            PresentFrame(gpu, swapChain, backbufferRtv!, scaler, hud, dstSlot.Srv,
-                                srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps, isIntermediate: false);
-                        }
+                    }
+
+                    if (slots.Count == 0)
+                        slots.Add((now, 1f)); // nothing to generate: show the real frame now
+                    foreach (var slot in slots)
+                        scheduledSteps.Enqueue(slot);
+
+                    // Motion is computed as soon as the pair is complete, not when its first frame is already due.
+                    if (scheduledSteps.Count > 1 && history[histIdx ^ 1] is { } olderSlot)
+                    {
+                        interpolator.EnsureFlowComputed(olderSlot.Srv, newSlot.Srv);
+                        gpu.Context.Flush();
                     }
                 }
 
@@ -338,20 +336,29 @@ public sealed class ScalingSession : IDisposable
                     if (t <= 0.01f && history[histIdx ^ 1] is { } prev0)
                     {
                         PresentFrame(gpu, swapChain, backbufferRtv!, scaler, hud, prev0.Srv,
-                            srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps, isIntermediate: true);
+                            srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps);
                     }
                     else if (t < 0.99f && interpolator.CanInterpolate && history[histIdx ^ 1] is { } prevSlot)
                     {
                         var mid = RenderTexture.Ensure(ref interpTex, gpu.Device, srcW, srcH, Format.B8G8R8A8_UNorm);
                         interpolator.Interpolate(prevSlot.Srv, curSlot.Srv, mid, t);
                         PresentFrame(gpu, swapChain, backbufferRtv!, scaler, hud, mid.Srv,
-                            srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps, isIntermediate: true);
+                            srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps);
                     }
                     else
                     {
                         PresentFrame(gpu, swapChain, backbufferRtv!, scaler, hud, curSlot.Srv,
-                            srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps, isIntermediate: false);
+                            srcW, srcH, outW, outH, curSettings, hudText, allowTearing, outFps);
                     }
+                }
+
+                // Without frame generation every capture is shown at once, so the cursor stays smooth, but captures that only
+                // repeat the image do not count as FPS. Measured after presenting, so it delays nothing.
+                if (newFrame && !curSettings.FrameGen.IsEnabled() && history[histIdx] is { } shown &&
+                    !frameFilter.ShouldSkip(_targetHwnd, history[histIdx ^ 1], shown))
+                {
+                    capFps.Tick(now);
+                    outFps.Tick(now);
                 }
 
                 // Periodic 4 Hz tasks: cursor policy, monitor move/resize check, telemetry & HUD text refresh.
@@ -399,7 +406,7 @@ public sealed class ScalingSession : IDisposable
                             int mult = curSettings.FrameGen.Multiplier();
                             hudText = mult > 1
                                 ? $"{cFps:0} → {oFps:0} FPS{ftPart}  |  {curSettings.ScalingType.ToString().ToUpperInvariant()} {factor:0.00}×  |  FG {mult}× {eng}"
-                                : $"{oFps:0} FPS{ftPart}  |  {curSettings.ScalingType.ToString().ToUpperInvariant()} {factor:0.00}×  |  {srcW}×{srcH} → {dest.Width}×{dest.Height}";
+                                : $"{cFps:0} → {oFps:0} FPS{ftPart}  |  {curSettings.ScalingType.ToString().ToUpperInvariant()} {factor:0.00}×  |  {srcW}×{srcH} → {dest.Width}×{dest.Height}";
                         }
 
                         StatsUpdated?.Invoke(new SessionStats(
@@ -409,10 +416,6 @@ public sealed class ScalingSession : IDisposable
                 }
             }
         }
-        catch (Exception ex)
-        {
-            stopReason = ex.Message;
-        }
         finally
         {
             CursorGuard.RestoreAll();
@@ -420,6 +423,8 @@ public sealed class ScalingSession : IDisposable
             interpTex?.Dispose();
             history[0]?.Dispose();
             history[1]?.Dispose();
+            incoming?.Dispose();
+            frameFilter?.Dispose();
             interpolator?.Dispose();
             scaler?.Dispose();
             hud?.Dispose();
@@ -427,9 +432,6 @@ public sealed class ScalingSession : IDisposable
             swapChain?.Dispose();
             gpu?.Dispose();
             overlay?.Dispose();
-            Native.timeEndPeriod(1);
-
-            SessionEnded?.Invoke(stopReason);
         }
     }
 
@@ -465,8 +467,7 @@ public sealed class ScalingSession : IDisposable
         RenderSettings settings,
         string hudText,
         bool allowTearing,
-        FpsCounter outFps,
-        bool isIntermediate)
+        FpsCounter outFps)
     {
         var dest = ScalingMath.ComputeDestRect(srcW, srcH, outW, outH,
             settings.ScalingType, settings.ScaleMode, settings.CustomFactor);
@@ -477,12 +478,13 @@ public sealed class ScalingSession : IDisposable
         if (settings.ShowFps)
             hud.Draw(gpu, backbufferRtv, hudText, settings.HudPosition, outW, outH);
 
-        // Never block intermediate generated sub-frames on VBlank, otherwise VSync throttles capture to MonitorHz / multiplier.
-        bool useVSync = settings.VSync && !isIntermediate;
-        uint sync = useVSync ? 1u : 0u;
-        var flags = (!useVSync && allowTearing) ? PresentFlags.AllowTearing : PresentFlags.None;
-        swapChain.Present(sync, flags);
-        outFps.Tick(Stopwatch.GetTimestamp());
+        // VSync with frame generation never waits for the screen (that would hold back the capture): without the tearing
+        // flag each frame still replaces the previous one only between two refreshes.
+        uint sync = settings.VSync && !settings.FrameGen.IsEnabled() ? 1u : 0u;
+        var flags = !settings.VSync && allowTearing ? PresentFlags.AllowTearing : PresentFlags.None;
+        swapChain.Present(sync, flags).CheckError();
+        if (settings.FrameGen.IsEnabled())
+            outFps.Tick(Stopwatch.GetTimestamp());
     }
 
     private static void RebindBackbuffer(

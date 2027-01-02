@@ -292,6 +292,100 @@ public class CoreLogicTests
     }
 
     [Fact]
+    public void AdaptiveFramePacer_24To560_ReachesTheTarget()
+    {
+        var pacer = new AdaptiveFramePacer();
+        var slots = new List<(long DueTicks, float Time)>();
+        pacer.Schedule(1_000_000, 1000.0 / 24.0, 560, 10_000_000, slots, out _);
+        Assert.InRange(slots.Count, 23, 25);
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(5)]
+    public void FixedFramePacer_KeepsEvenCadence_WhenRealFramesArriveUnevenly(int multiplier)
+    {
+        const long freq = 10_000_000;
+        const double intervalMs = 1000.0 / 60.0;
+        var pacer = new FixedFramePacer();
+        var slots = new List<(long DueTicks, float Time)>();
+        var shown = new List<long>();
+        var random = new Random(7);
+        double step = intervalMs / multiplier * freq / 1000.0;
+        var arrivals = Enumerable.Range(1, 300)
+            .Select(n => (long)((n * intervalMs + (random.NextDouble() - 0.5) * 2.0) * freq / 1000.0)).ToArray();
+
+        for (int n = 0; n < arrivals.Length - 1; n++)
+        {
+            slots.Clear();
+            pacer.Schedule(arrivals[n], intervalMs, multiplier, freq, slots, out _);
+            Assert.Equal(1f, slots[^1].Time);
+            // Whatever is still waiting when the next frame arrives is replaced, as in the render loop.
+            shown.AddRange(slots.Where(s => s.DueTicks < arrivals[n + 1]).Select(s => Math.Max(s.DueTicks, arrivals[n])));
+        }
+
+        var gaps = shown.Skip(20).Zip(shown.Skip(21), (a, b) => (double)(b - a)).ToArray();
+        double fps = gaps.Length * (double)freq / gaps.Sum();
+        Assert.InRange(fps, 60 * multiplier * 0.99, 60 * multiplier * 1.01);
+        double deviation = Math.Sqrt(gaps.Average(g => (g - step) * (g - step)));
+        Assert.True(deviation < 0.06 * intervalMs * freq / 1000.0, $"Uneven output: {deviation / freq * 1000:0.00} ms");
+    }
+
+    /// <summary>Accepted frames per second for a video of the given rate mixed with extra captures.</summary>
+    private static double AcceptedFps(double videoFps, double extraFps, long extraChange, long videoChange = 20_000)
+    {
+        var detector = new RepeatedFrameDetector();
+        var events = new List<(double Time, long Change)>();
+        for (double t = 0; t < 4000; t += 1000 / videoFps) events.Add((t, videoChange));
+        if (extraFps > 0)
+            for (double t = 1.5; t < 4000; t += 1000 / extraFps) events.Add((t, extraChange));
+        return events.OrderBy(e => e.Time).Count(e => !detector.ShouldSkip(e.Change, e.Time) && e.Time >= 1000) / 3.0;
+    }
+
+    [Theory]
+    [InlineData(24, 0, 0)]
+    [InlineData(60, 0, 0)]
+    [InlineData(24, 180, 0)]  // moving the mouse over a film
+    [InlineData(30, 180, 0)]
+    [InlineData(60, 180, 0)]
+    [InlineData(24, 60, 300)] // animated progress bar or captions
+    [InlineData(30, 60, 300)]
+    public void RepeatedFrameDetector_KeepsOnlyTheFramesOfTheVideo(double videoFps, double extraFps, long extraChange)
+        => Assert.InRange(AcceptedFps(videoFps, extraFps, extraChange), videoFps * 0.97, videoFps * 1.03);
+
+    [Fact]
+    public void RepeatedFrameDetector_KeepsQuietScenesAndStillImages()
+    {
+        var detector = new RepeatedFrameDetector();
+        int accepted = 0;
+        // Busy scene followed by one where only a mouth moves: no frame of the video may be lost.
+        for (int n = 0; n < 48; n++)
+            accepted += detector.ShouldSkip(n < 24 ? 20_000 : 150, n * 1000 / 24.0) ? 0 : 1;
+        Assert.Equal(48, accepted);
+
+        // Paused: after a moment every capture counts, so the cursor moves smoothly.
+        accepted = 0;
+        for (int n = 1; n <= 180; n++)
+            accepted += detector.ShouldSkip(0, 2000 + n * 1000 / 180.0) ? 0 : 1;
+        Assert.InRange(accepted, 155, 180);
+    }
+
+    [Fact]
+    public void FixedFramePacer_StartsOver_AfterAPause()
+    {
+        const long freq = 10_000_000;
+        var pacer = new FixedFramePacer();
+        var slots = new List<(long DueTicks, float Time)>();
+        pacer.Schedule(1_000_000, 16.67, 2, freq, slots, out _);
+        slots.Clear();
+        pacer.Schedule(90_000_000, 16.67, 2, freq, slots, out long step);
+        Assert.Equal(2, slots.Count);
+        Assert.InRange(slots[0].DueTicks, 90_000_000, 90_000_000 + step);
+        Assert.Equal(0.5f, slots[0].Time);
+    }
+
+    [Fact]
     public void AdaptiveFramePacer_SupportsHighRefresh560Fps()
     {
         const long freq = 10_000_000;

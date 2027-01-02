@@ -827,7 +827,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 int mult = stats.FrameGen.Multiplier();
                 TelemetryText = mult > 1
                     ? $"{stats.CaptureFps:0} → {stats.OutputFps:0} FPS{ft}  •  {stats.SourceWidth}×{stats.SourceHeight} → {stats.OutputWidth}×{stats.OutputHeight} ({stats.ScaleFactor:0.00}×)  •  FG {mult}×{engineTag}"
-                    : $"{stats.OutputFps:0} FPS{ft}  •  {stats.SourceWidth}×{stats.SourceHeight} → {stats.OutputWidth}×{stats.OutputHeight} ({stats.ScaleFactor:0.00}×)";
+                    : $"{stats.CaptureFps:0} → {stats.OutputFps:0} FPS{ft}  •  {stats.SourceWidth}×{stats.SourceHeight} → {stats.OutputWidth}×{stats.OutputHeight} ({stats.ScaleFactor:0.00}×)";
             }
         });
     }

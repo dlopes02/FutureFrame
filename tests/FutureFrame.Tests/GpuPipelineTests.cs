@@ -336,6 +336,150 @@ public class GpuPipelineTests
         }
     }
 
+    /// <summary>Random large and small blocks (no repetition, so the motion is unambiguous); each seed is another scene.</summary>
+    private static byte Blocks(int x, int y, int seed)
+    {
+        static int Layer(int x, int y, int size, int seed)
+        {
+            uint h = (uint)((x + 4096) / size * 73856093 ^ (y + 4096) / size * 19349663 ^ seed * 83492791);
+            h = (h ^ (h >> 13)) * 1274126177u;
+            return (int)((h >> 16) % 90);
+        }
+        return (byte)(40 + Layer(x, y, 53, seed) + Layer(x, y, 11, seed + 100));
+    }
+
+    [Theory]
+    [InlineData(FrameGenEngine.HlslQuality)]
+    [InlineData(FrameGenEngine.HlslFast)]
+    public void FrameInterpolator_CameraPan_MovesTheSceneAndKeepsTheHudStill(FrameGenEngine engine)
+    {
+        using var gpu = GpuContext.Create(useWarp: true);
+        using var interp = new FrameInterpolator(gpu, engine);
+        const int w = 640, h = 360;
+        static bool Hud(int x, int y) => x is >= 40 and < 120 && y is >= 300 and < 330;
+        static (byte, byte, byte, byte) Pixel(int x, int y, int pan)
+        {
+            byte v = Hud(x, y) ? (byte)((x / 4 + y / 4) % 2 == 0 ? 250 : 5) : Blocks(x + pan, y, 1);
+            return (v, v, v, 255);
+        }
+
+        using var f0 = CreateTextureWithPixels(gpu, w, h, (x, y) => Pixel(x, y, 0));
+        using var f1 = CreateTextureWithPixels(gpu, w, h, (x, y) => Pixel(x, y, 24));
+        using var output = new RenderTexture(gpu.Device, w, h, Format.B8G8R8A8_UNorm);
+        interp.PushFrame(f0.Srv, w, h);
+        interp.PushFrame(f1.Srv, w, h);
+        interp.Interpolate(f0.Srv, f1.Srv, output, 0.5f);
+        byte[] px = ReadbackBgra(gpu, output.Texture, w, h);
+
+        double sceneError = 0, hudError = 0;
+        int scene = 0, hud = 0;
+        for (int y = 40; y < h - 20; y++)
+        for (int x = 40; x < w - 40; x++)
+        {
+            double error = Math.Abs(px[(y * w + x) * 4] - Pixel(x, y, 12).Item1);
+            if (Hud(x, y)) { hudError += error; hud++; }
+            else { sceneError += error; scene++; }
+        }
+        Assert.True(sceneError / scene < 4, $"Scene error {sceneError / scene:0.0}");
+        Assert.True(hudError / hud < 4, $"HUD error {hudError / hud:0.0}");
+    }
+
+    [Fact]
+    public void RepeatedFrameFilter_IgnoresOnlyTheAreaOfTheCursor()
+    {
+        using var gpu = GpuContext.Create(useWarp: true);
+        using var filter = new RepeatedFrameFilter(gpu);
+        const int w = 320, h = 180;
+        RenderTexture Frame(int dotX, int dotY) => CreateTextureWithPixels(gpu, w, h, (x, y) =>
+            x == dotX && y == dotY ? ((byte)255, (byte)255, (byte)255, (byte)255) : (Blocks(x, y, 1), Blocks(x, y, 2), Blocks(x, y, 3), (byte)255));
+        using var f0 = Frame(20, 20);
+        using var same = Frame(20, 20);
+        using var moved = Frame(40, 30);
+        var cursorArea = new System.Numerics.Vector4(0f, 0f, 0.25f, 0.25f);
+
+        Assert.Equal(0L, filter.CountChangedBlocks(f0, same, default, 5000));
+        Assert.True(filter.CountChangedBlocks(f0, moved, default, 5000) > 0); // a single pixel is enough
+        Assert.Equal(0L, filter.CountChangedBlocks(f0, moved, cursorArea, 5000));
+        using var content = Frame(200, 100);
+        Assert.True(filter.CountChangedBlocks(f0, content, cursorArea, 5000) > 0);
+    }
+
+    [Fact]
+    public void NvidiaOfa_KeepsWorking_AfterTheSourceIsResized()
+    {
+        using var gpu = GpuContext.Create();
+        using var interp = new FrameInterpolator(gpu, FrameGenEngine.NvidiaOfa);
+        if (!interp.IsNvidiaOfaAvailable) return; // only on PCs with an RTX card
+
+        foreach (var (w, h) in new[] { (640, 360), (512, 300), (800, 450) })
+        {
+            using var frame = CreateTextureWithPixels(gpu, w, h, (x, y) => (Blocks(x, y, 1), Blocks(x, y, 2), Blocks(x, y, 3), (byte)255));
+            using var output = new RenderTexture(gpu.Device, w, h, Format.B8G8R8A8_UNorm);
+            interp.PushFrame(frame.Srv, w, h);
+            interp.PushFrame(frame.Srv, w, h);
+            interp.Interpolate(frame.Srv, frame.Srv, output);
+            Assert.Equal(FrameGenEngine.NvidiaOfa, interp.ActiveEngine);
+        }
+    }
+
+    [Theory]
+    [InlineData(FrameGenEngine.HlslQuality)]
+    [InlineData(FrameGenEngine.HlslFast)]
+    public void FrameInterpolator_SceneCut_ShowsARealFrameInsteadOfAMix(FrameGenEngine engine)
+    {
+        using var gpu = GpuContext.Create(useWarp: true);
+        using var interp = new FrameInterpolator(gpu, engine);
+        const int w = 640, h = 360;
+        using var f0 = CreateTextureWithPixels(gpu, w, h, (x, y) => (Blocks(x, y, 1), Blocks(x, y, 2), Blocks(x, y, 3), (byte)255));
+        using var f1 = CreateTextureWithPixels(gpu, w, h, (x, y) => (Blocks(x, y, 7), Blocks(x, y, 8), Blocks(x, y, 9), (byte)255));
+        using var output = new RenderTexture(gpu.Device, w, h, Format.B8G8R8A8_UNorm);
+        interp.PushFrame(f0.Srv, w, h);
+        interp.PushFrame(f1.Srv, w, h);
+
+        interp.Interpolate(f0.Srv, f1.Srv, output, 0.25f);
+        Assert.Equal(ReadbackBgra(gpu, f0.Texture, w, h), ReadbackBgra(gpu, output.Texture, w, h));
+        interp.Interpolate(f0.Srv, f1.Srv, output, 0.75f);
+        Assert.Equal(ReadbackBgra(gpu, f1.Texture, w, h), ReadbackBgra(gpu, output.Texture, w, h));
+    }
+
+    /// <summary>A video playing inside a page that does not move: its cuts and edges must not be affected by the page.</summary>
+    [Theory]
+    [InlineData(FrameGenEngine.HlslQuality)]
+    [InlineData(FrameGenEngine.HlslFast)]
+    public void FrameInterpolator_VideoInsideAStillPage_DetectsCutsAndKeepsThePage(FrameGenEngine engine)
+    {
+        using var gpu = GpuContext.Create(useWarp: true);
+        const int w = 640, h = 360;
+        static bool InVideo(int x, int y) => x is >= 80 and < 560 && y is >= 40 and < 310;
+        RenderTexture Page(int seed, int shift) => CreateTextureWithPixels(gpu, w, h, (x, y) => InVideo(x, y)
+            ? (Blocks(x + shift, y, seed), Blocks(x + shift, y, seed + 1), Blocks(x + shift, y, seed + 2), (byte)255)
+            : (Blocks(x, y, 50), Blocks(x, y, 50), Blocks(x, y, 50), (byte)255));
+        using var first = Page(1, 0);
+        using var moved = Page(1, 12);
+        using var cut = Page(7, 0);
+        using var output = new RenderTexture(gpu.Device, w, h, Format.B8G8R8A8_UNorm);
+
+        using (var interp = new FrameInterpolator(gpu, engine))
+        {
+            interp.PushFrame(first.Srv, w, h);
+            interp.PushFrame(cut.Srv, w, h);
+            interp.Interpolate(first.Srv, cut.Srv, output, 0.25f);
+            Assert.Equal(ReadbackBgra(gpu, first.Texture, w, h), ReadbackBgra(gpu, output.Texture, w, h));
+        }
+
+        using (var interp = new FrameInterpolator(gpu, engine))
+        {
+            interp.PushFrame(first.Srv, w, h);
+            interp.PushFrame(moved.Srv, w, h);
+            interp.Interpolate(first.Srv, moved.Srv, output, 0.5f);
+            byte[] page = ReadbackBgra(gpu, first.Texture, w, h), result = ReadbackBgra(gpu, output.Texture, w, h);
+            int damaged = 0;
+            for (int i = 0; i < w * h; i++)
+                if (!InVideo(i % w, i / w) && Math.Abs(page[i * 4] - result[i * 4]) > 12) damaged++;
+            Assert.InRange(damaged, 0, w * h / 1000);
+        }
+    }
+
     private static unsafe RenderTexture CreateTextureWithPixels(
         GpuContext gpu, int w, int h, Func<int, int, (byte B, byte G, byte R, byte A)> gen)
     {

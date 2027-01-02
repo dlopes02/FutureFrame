@@ -245,11 +245,94 @@ internal static class Native
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
     public static extern IntPtr GetModuleHandle(string? lpModuleName);
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct CURSORINFO
+    {
+        public int cbSize;
+        public int flags;
+        public IntPtr hCursor;
+        public POINT ptScreenPos;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool GetCursorInfo(ref CURSORINFO info);
+
+    /// <summary>Screen position of the cursor; false when the foreground application hides it.</summary>
+    public static bool TryGetVisibleCursor(out POINT position)
+    {
+        const int CURSOR_SHOWING = 1;
+        var info = new CURSORINFO { cbSize = Marshal.SizeOf<CURSORINFO>() };
+        bool ok = GetCursorInfo(ref info);
+        position = info.ptScreenPos;
+        return ok && (info.flags & CURSOR_SHOWING) != 0;
+    }
+
     [DllImport("winmm.dll")]
     public static extern uint timeBeginPeriod(uint uPeriod);
 
     [DllImport("winmm.dll")]
     public static extern uint timeEndPeriod(uint uPeriod);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ProcessPowerThrottlingState
+    {
+        public uint Version;
+        public uint ControlMask;
+        public uint StateMask;
+    }
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr GetCurrentProcess();
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool SetProcessInformation(IntPtr process, int informationClass, ref ProcessPowerThrottlingState info, int size);
+
+    [DllImport("avrt.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr AvSetMmThreadCharacteristicsW(string taskName, ref uint taskIndex);
+
+    [DllImport("avrt.dll")]
+    private static extern bool AvRevertMmThreadCharacteristics(IntPtr handle);
+
+    /// <summary>Registers the calling thread with the Windows multimedia scheduler, so a game using every core cannot hold it back.</summary>
+    public static IntPtr EnterGameScheduling()
+    {
+        uint index = 0;
+        return AvSetMmThreadCharacteristicsW("Games", ref index);
+    }
+
+    public static void LeaveGameScheduling(IntPtr handle)
+    {
+        if (handle != IntPtr.Zero) AvRevertMmThreadCharacteristics(handle);
+    }
+
+    [DllImport("gdi32.dll")]
+    private static extern int D3DKMTSetProcessSchedulingPriorityClass(IntPtr process, int priorityClass);
+
+    /// <summary>
+    /// Keeps timers and GPU work punctual while the FutureFrame window is hidden behind the game. Windows 11 otherwise
+    /// ignores the 1 ms timer of covered or minimized windows, and generated frames would be shown up to 15 ms late.
+    /// </summary>
+    public static (bool Timers, bool Gpu) SetRealTimeScheduling(bool enabled)
+    {
+        const int ProcessPowerThrottling = 4;
+        const uint ExecutionSpeed = 1, IgnoreTimerResolution = 4;
+        const int GpuNormal = 2, GpuAboveNormal = 3, GpuHigh = 4;
+
+        var process = GetCurrentProcess();
+        int size = Marshal.SizeOf<ProcessPowerThrottlingState>();
+        // ControlMask set with StateMask clear = never throttle; both clear = let Windows decide again.
+        var state = new ProcessPowerThrottlingState { Version = 1, ControlMask = enabled ? ExecutionSpeed | IgnoreTimerResolution : 0 };
+        bool timers = SetProcessInformation(process, ProcessPowerThrottling, ref state, size);
+        if (!timers && enabled)
+        {
+            state.ControlMask = ExecutionSpeed; // Windows 10 does not know the timer flag (nor needs it)
+            timers = SetProcessInformation(process, ProcessPowerThrottling, ref state, size);
+        }
+
+        bool gpu = D3DKMTSetProcessSchedulingPriorityClass(process, enabled ? GpuHigh : GpuNormal) >= 0 ||
+                   (enabled && D3DKMTSetProcessSchedulingPriorityClass(process, GpuAboveNormal) >= 0);
+        return (timers, gpu);
+    }
 
     // Magnification API: documented way to hide the system cursor globally while we draw our own.
     [DllImport("magnification.dll")]

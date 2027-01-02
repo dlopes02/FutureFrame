@@ -6,7 +6,7 @@ namespace FutureFrame.Core;
 /// </summary>
 public sealed class AdaptiveFramePacer
 {
-    private const int MaxStepsPerFrame = 16;
+    private const int MaxStepsPerFrame = 128; // 5 FPS source at the highest target
     private long _nextSlotTicks;
 
     public void Reset() => _nextSlotTicks = 0;
@@ -37,6 +37,8 @@ public sealed class AdaptiveFramePacer
 
         if (_nextSlotTicks == 0 || _nextSlotTicks < arrivalTicks - stepTicks || _nextSlotTicks > arrivalTicks + stepTicks)
             _nextSlotTicks = arrivalTicks;
+        else if (_nextSlotTicks < arrivalTicks)
+            _nextSlotTicks += stepTicks; // that slot already showed the previous real frame
 
         int count = 0;
         long endTicks = arrivalTicks + spanTicks;
@@ -48,9 +50,10 @@ public sealed class AdaptiveFramePacer
             count++;
         }
 
-        // Ensure the display always settles on the real frame if the source pauses or goes static.
+        // Settle on the real frame if the source pauses. It takes the next slot of the cadence, so when the following
+        // frame does arrive in time it is replaced without an extra presentation in between.
         if (output.Count == 0 || output[^1].Time < 0.99f)
-            output.Add((endTicks, 1.0f));
+            output.Add((Math.Max(endTicks, _nextSlotTicks), 1.0f));
 
         return true;
     }

@@ -20,6 +20,7 @@ public sealed class GpuContext : IDisposable
     private readonly ConcurrentDictionary<string, ID3D11ComputeShader> _computeShaders = new();
     private readonly ID3D11Buffer _constants;
     private const int ConstantBufferSize = 256;
+    private const int InputSlots = 8;
 
     public ID3D11Device Device { get; }
     public ID3D11DeviceContext Context { get; }
@@ -52,12 +53,53 @@ public sealed class GpuContext : IDisposable
         var flags = DeviceCreationFlags.BgraSupport;
         FeatureLevel[] levels = [FeatureLevel.Level_11_1, FeatureLevel.Level_11_0];
 
+        if (!useWarp)
+        {
+            // On PCs with two GPUs the default adapter is often the integrated one, which would leave the RTX or
+            // Radeon card unused (and NVIDIA OFA undetected).
+            using var adapter = FindHighPerformanceAdapter();
+            if (adapter != null &&
+                D3D11.D3D11CreateDevice(adapter, DriverType.Unknown, flags, levels,
+                    out ID3D11Device? fast, out ID3D11DeviceContext? fastContext).Success &&
+                fast != null && fastContext != null)
+            {
+                return new GpuContext(fast, fastContext, warp: false);
+            }
+        }
+
         var result = D3D11.D3D11CreateDevice(null, useWarp ? DriverType.Warp : DriverType.Hardware, flags, levels,
             out ID3D11Device? device, out ID3D11DeviceContext? context);
         if (result.Failure || device == null || context == null)
             throw new InvalidOperationException($"Failed to create a Direct3D 11 device ({result}).");
 
         return new GpuContext(device, context, useWarp);
+    }
+
+    private static IDXGIAdapter1? FindHighPerformanceAdapter()
+    {
+        try
+        {
+            using var factory = DXGI.CreateDXGIFactory1<IDXGIFactory6>();
+            for (uint i = 0; factory.EnumAdapterByGpuPreference(i, GpuPreference.HighPerformance, out IDXGIAdapter1? adapter).Success; i++)
+            {
+                if (adapter == null) break;
+                if ((adapter.Description1.Flags & AdapterFlags.Software) == 0) return adapter;
+                adapter.Dispose();
+            }
+        }
+        catch (SharpGen.Runtime.SharpGenException) { /* before Windows 10 1803: use the default adapter */ }
+        return null;
+    }
+
+    /// <summary>
+    /// Asks Windows to run this device's work ahead of the game's. Without it, a game using the whole GPU delays the
+    /// generated frames past the moment they should be shown.
+    /// </summary>
+    public void RaisePriority()
+    {
+        using var dxgiDevice = Device.QueryInterface<IDXGIDevice1>();
+        try { dxgiDevice.SetGPUThreadPriority(7); } catch (SharpGen.Runtime.SharpGenException) { }
+        try { dxgiDevice.MaximumFrameLatency = 2; } catch (SharpGen.Runtime.SharpGenException) { }
     }
 
     public ID3D11PixelShader GetPixelShader(string file, string entry)
@@ -90,7 +132,7 @@ public sealed class GpuContext : IDisposable
 
         var ctx = Context;
         // Unbind everything first so a texture used as an input in the previous pass can be a target now.
-        ctx.PSSetShaderResources(0, new ID3D11ShaderResourceView[5]);
+        ctx.PSSetShaderResources(0, new ID3D11ShaderResourceView[InputSlots]);
         ctx.OMSetRenderTargets(target);
         ctx.OMSetBlendState(alphaBlend ? PremulAlphaBlend : null);
         ctx.RSSetViewport(viewport);
@@ -106,7 +148,7 @@ public sealed class GpuContext : IDisposable
         ctx.Draw(3, 0);
 
         if (alphaBlend) ctx.OMSetBlendState(null);
-        ctx.PSSetShaderResources(0, new ID3D11ShaderResourceView[5]);
+        ctx.PSSetShaderResources(0, new ID3D11ShaderResourceView[InputSlots]);
         ctx.OMSetRenderTargets((ID3D11RenderTargetView?)null!);
     }
 

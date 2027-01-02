@@ -15,7 +15,11 @@ internal sealed unsafe class NvidiaOpticalFlow : IDisposable
     private const uint NV_OF_SUCCESS = 0;
 
     private const uint NV_OF_MODE_OPTICALFLOW = 1;
-    private const uint NV_OF_PERF_LEVEL_FAST = 20;
+    /// <summary>
+    /// The slower level (10) is more accurate on average, but on an RTX 4060 Ti (driver 32.0.16.2147) it now and then
+    /// returned corrupt vectors for the same pair of frames, whatever the synchronisation.
+    /// </summary>
+    private const uint NV_OF_PERF_LEVEL_BALANCED = 20;
     private const uint NV_OF_OUTPUT_VECTOR_GRID_SIZE_4 = 4;
     private const uint NV_OF_BUFFER_FORMAT_GRAYSCALE8 = 1;
     private const uint NV_OF_PRED_DIRECTION_FORWARD = 0;
@@ -86,17 +90,22 @@ internal sealed unsafe class NvidiaOpticalFlow : IDisposable
 
     private RenderTexture?[] _lumaInputs = [null, null];
     private IntPtr[] _inHandles = [IntPtr.Zero, IntPtr.Zero];
-    private ID3D11Texture2D? _flowOutTex;
-    private ID3D11ShaderResourceView? _flowOutSrv;
-    private IntPtr _outHandle;
+    // [0] = previous -> current, [1] = current -> previous.
+    private readonly ID3D11Texture2D?[] _flowOutTex = [null, null];
+    private readonly ID3D11ShaderResourceView?[] _flowOutSrv = [null, null];
+    private readonly IntPtr[] _outHandles = [IntPtr.Zero, IntPtr.Zero];
     private int _width, _height;
     private int _gridW, _gridH;
     private bool _initialized;
+    private bool _sizeRejected;
+    private bool _handleUsed;
     private bool _disposed;
 
     public int GridWidth => _gridW;
     public int GridHeight => _gridH;
-    public ID3D11ShaderResourceView? FlowOutputSrv => _flowOutSrv;
+
+    /// <summary>Vectors of the last <see cref="Execute"/> in the given direction.</summary>
+    public ID3D11ShaderResourceView? FlowOutput(bool backward) => _flowOutSrv[backward ? 1 : 0];
 
     private NvidiaOpticalFlow(GpuContext gpu, IntPtr dll, NvOfD3D11ApiFunctionList fn, IntPtr handle)
     {
@@ -129,9 +138,8 @@ internal sealed unsafe class NvidiaOpticalFlow : IDisposable
                 return null;
             }
 
-            var createOf = (delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr*, uint>)fn.nvCreateOpticalFlowD3D11;
-            IntPtr handle = IntPtr.Zero;
-            if (createOf(gpu.Device.NativePointer, gpu.Context.NativePointer, &handle) != NV_OF_SUCCESS || handle == IntPtr.Zero)
+            IntPtr handle = CreateHandle(gpu, fn);
+            if (handle == IntPtr.Zero)
             {
                 NativeLibrary.Free(dll);
                 return null;
@@ -144,6 +152,20 @@ internal sealed unsafe class NvidiaOpticalFlow : IDisposable
             NativeLibrary.Free(dll);
             return null;
         }
+    }
+
+    private static IntPtr CreateHandle(GpuContext gpu, in NvOfD3D11ApiFunctionList fn)
+    {
+        var createOf = (delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr*, uint>)fn.nvCreateOpticalFlowD3D11;
+        IntPtr handle = IntPtr.Zero;
+        return createOf(gpu.Device.NativePointer, gpu.Context.NativePointer, &handle) == NV_OF_SUCCESS ? handle : IntPtr.Zero;
+    }
+
+    private void DestroyHandle()
+    {
+        if (_handle != IntPtr.Zero && _fn.nvOFDestroy != IntPtr.Zero)
+            ((delegate* unmanaged[Stdcall]<IntPtr, uint>)_fn.nvOFDestroy)(_handle);
+        _handle = IntPtr.Zero;
     }
 
     /// <summary>Quick probe used by the UI to show whether NVIDIA RTX OFA hardware is available on this PC.</summary>
@@ -165,9 +187,25 @@ internal sealed unsafe class NvidiaOpticalFlow : IDisposable
     public bool EnsureSize(int width, int height)
     {
         if (_disposed || width < 32 || height < 32) return false;
-        if (_initialized && _width == width && _height == height) return true;
+        if (_width == width && _height == height)
+        {
+            if (_initialized) return true;
+            if (_sizeRejected) return false; // already tried: do not pay for a failing init on every frame
+        }
 
         ReleaseSurfaces();
+        _width = width;
+        _height = height;
+        _sizeRejected = true;
+
+        // A session can be initialized only once: another size (window resized) needs a new one.
+        if (_handleUsed)
+        {
+            DestroyHandle();
+            _handle = CreateHandle(_gpu, _fn);
+        }
+        if (_handle == IntPtr.Zero) return false;
+        _handleUsed = true;
 
         var initParams = new NvOfInitParams
         {
@@ -176,7 +214,7 @@ internal sealed unsafe class NvidiaOpticalFlow : IDisposable
             outGridSize = NV_OF_OUTPUT_VECTOR_GRID_SIZE_4,
             hintGridSize = 0,
             mode = NV_OF_MODE_OPTICALFLOW,
-            perfLevel = NV_OF_PERF_LEVEL_FAST,
+            perfLevel = NV_OF_PERF_LEVEL_BALANCED,
             enableExternalHints = 0,
             enableOutputCost = 0,
             hPrivData = IntPtr.Zero,
@@ -191,8 +229,6 @@ internal sealed unsafe class NvidiaOpticalFlow : IDisposable
         if (initFn(_handle, &initParams) != NV_OF_SUCCESS)
             return false;
 
-        _width = width;
-        _height = height;
         _gridW = (width + 3) / 4;
         _gridH = (height + 3) / 4;
 
@@ -210,43 +246,52 @@ internal sealed unsafe class NvidiaOpticalFlow : IDisposable
             _inHandles[i] = h;
         }
 
-        _flowOutTex = _gpu.Device.CreateTexture2D(new Texture2DDescription
+        for (int i = 0; i < 2; i++)
         {
-            Width = (uint)_gridW,
-            Height = (uint)_gridH,
-            MipLevels = 1,
-            ArraySize = 1,
-            Format = Format.R16G16_SInt,
-            SampleDescription = new SampleDescription(1, 0),
-            Usage = ResourceUsage.Default,
-            BindFlags = BindFlags.ShaderResource | BindFlags.UnorderedAccess,
-        });
-        _flowOutSrv = _gpu.Device.CreateShaderResourceView(_flowOutTex);
+            var tex = _gpu.Device.CreateTexture2D(new Texture2DDescription
+            {
+                Width = (uint)_gridW,
+                Height = (uint)_gridH,
+                MipLevels = 1,
+                ArraySize = 1,
+                Format = Format.R16G16_SInt,
+                SampleDescription = new SampleDescription(1, 0),
+                Usage = ResourceUsage.Default,
+                BindFlags = BindFlags.ShaderResource | BindFlags.UnorderedAccess,
+            });
+            _flowOutTex[i] = tex;
+            _flowOutSrv[i] = _gpu.Device.CreateShaderResourceView(tex);
 
-        IntPtr outH = IntPtr.Zero;
-        if (regFn(_handle, _flowOutTex.NativePointer, &outH) != NV_OF_SUCCESS || outH == IntPtr.Zero)
-        {
-            ReleaseSurfaces();
-            return false;
+            IntPtr outH = IntPtr.Zero;
+            if (regFn(_handle, tex.NativePointer, &outH) != NV_OF_SUCCESS || outH == IntPtr.Zero)
+            {
+                ReleaseSurfaces();
+                return false;
+            }
+            _outHandles[i] = outH;
         }
-        _outHandle = outH;
         _initialized = true;
+        _sizeRejected = false;
         return true;
     }
 
     public RenderTexture GetInputSurface(int slot) => _lumaInputs[slot & 1]!;
 
-    /// <summary>Runs hardware optical flow estimation from <paramref name="prevSlot"/> to <paramref name="curSlot"/>.</summary>
-    public bool Execute(int prevSlot, int curSlot, bool disableTemporalHints = false)
+    /// <summary>
+    /// Runs hardware optical flow estimation from <paramref name="prevSlot"/> to <paramref name="curSlot"/>, or the
+    /// opposite way when <paramref name="backward"/> is set. Temporal hints are off because both directions alternate
+    /// on the same session, which would seed each one with vectors of the other.
+    /// </summary>
+    public bool Execute(int prevSlot, int curSlot, bool backward)
     {
         if (!_initialized || _disposed) return false;
 
         var inParams = new NvOfExecuteInputParams
         {
-            inputFrame = _inHandles[prevSlot & 1],
-            referenceFrame = _inHandles[curSlot & 1],
+            inputFrame = _inHandles[(backward ? curSlot : prevSlot) & 1],
+            referenceFrame = _inHandles[(backward ? prevSlot : curSlot) & 1],
             externalHints = IntPtr.Zero,
-            disableTemporalHints = disableTemporalHints ? 1u : 0u,
+            disableTemporalHints = 1,
             padding = 0,
             hPrivData = IntPtr.Zero,
             padding2 = 0,
@@ -256,7 +301,7 @@ internal sealed unsafe class NvidiaOpticalFlow : IDisposable
 
         var outParams = new NvOfExecuteOutputParams
         {
-            outputBuffer = _outHandle,
+            outputBuffer = _outHandles[backward ? 1 : 0],
             outputCostBuffer = IntPtr.Zero,
             hPrivData = IntPtr.Zero,
             bwdOutputBuffer = IntPtr.Zero,
@@ -277,16 +322,19 @@ internal sealed unsafe class NvidiaOpticalFlow : IDisposable
 
         if (unregFn != null)
         {
-            if (_outHandle != IntPtr.Zero) { unregFn(_outHandle); _outHandle = IntPtr.Zero; }
             for (int i = 0; i < 2; i++)
             {
+                if (_outHandles[i] != IntPtr.Zero) { unregFn(_outHandles[i]); _outHandles[i] = IntPtr.Zero; }
                 if (_inHandles[i] != IntPtr.Zero) { unregFn(_inHandles[i]); _inHandles[i] = IntPtr.Zero; }
             }
         }
 
-        _flowOutSrv?.Dispose(); _flowOutSrv = null;
-        _flowOutTex?.Dispose(); _flowOutTex = null;
-        for (int i = 0; i < 2; i++) { _lumaInputs[i]?.Dispose(); _lumaInputs[i] = null; }
+        for (int i = 0; i < 2; i++)
+        {
+            _flowOutSrv[i]?.Dispose(); _flowOutSrv[i] = null;
+            _flowOutTex[i]?.Dispose(); _flowOutTex[i] = null;
+            _lumaInputs[i]?.Dispose(); _lumaInputs[i] = null;
+        }
     }
 
     public void Dispose()
@@ -294,12 +342,7 @@ internal sealed unsafe class NvidiaOpticalFlow : IDisposable
         if (_disposed) return;
         _disposed = true;
         ReleaseSurfaces();
-        if (_handle != IntPtr.Zero && _fn.nvOFDestroy != IntPtr.Zero)
-        {
-            var destroyFn = (delegate* unmanaged[Stdcall]<IntPtr, uint>)_fn.nvOFDestroy;
-            destroyFn(_handle);
-            _handle = IntPtr.Zero;
-        }
+        DestroyHandle();
         if (_dll != IntPtr.Zero)
             NativeLibrary.Free(_dll);
     }
